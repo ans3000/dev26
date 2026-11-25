@@ -300,8 +300,10 @@
       try { await navigator.clipboard.writeText(text); toast("결과 목록을 복사했습니다"); } catch { toast("복사하지 못했습니다"); }
     });
     $$("#engineTabs button").forEach((b) => b.addEventListener("click", () => {
-      if (state.busy) return;
-      state.engineKey = b.dataset.engine; save(); mountEngine();
+      if (state.busy || b.dataset.engine === state.engineKey) return;
+      // 다른 방식으로 넘어가면 결과를 비워 모두가 다시 추첨 대상이 되게 한다(방식마다 새로 시작)
+      state.winners = [];
+      state.engineKey = b.dataset.engine; mountEngine(); refreshAll();
     }));
     $("#startBtn").addEventListener("click", onStartButton);
     $("#closeModal").addEventListener("click", closeWinner);

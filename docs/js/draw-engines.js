@@ -184,7 +184,7 @@
       this.phase = "idle";
       this.canStop = true;
       this.frame = this.frame.bind(this);
-      this.help = "START를 누르면 세 릴이 돌고, STOP을 누르면 왼쪽부터 차례로 멈춥니다. 세 칸이 같은 이름으로 맞으면 당첨!";
+      this.help = "START를 누르면 세 릴이 돌고, STOP을 누르면 왼쪽부터 차례로 멈춥니다. 멈춘 릴은 세 릴이 다 설 때까지 뿌옇게 가려져 있다가 한꺼번에 공개돼요.";
     }
 
     setEntries(entries) {
@@ -216,11 +216,25 @@
         if (n) {
           const base = Math.floor(reel.pos);
           const frac = reel.pos - base;
+          const ink = dark ? "#e8eaee" : "#2d2f36";
+          // 한 릴만 멈춰도 당첨자가 보이므로(세 릴이 같은 이름에 멈춤) 감속~멈춤 동안은 뿌옇게 가린다
+          const blurred = this.blurred && this.blurred[r];
           for (let k = -2; k <= 2; k++) {
             const name = reel.order[(((base + k) % n) + n) % n];
             const y = top + RH * 1.5 + (k - frac) * RH;
-            ctx.fillStyle = dark ? "#e8eaee" : "#2d2f36"; ctx.font = "700 24px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(fitText(ctx, name, reelW - 18), x + reelW / 2, y);
+            ctx.font = "700 24px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            const text = fitText(ctx, name, reelW - 18);
+            if (blurred) {
+              // ctx.filter를 못 쓰는 브라우저도 있어 그림자 흐림으로 가린다: 글자는 화면 밖에 그리고 흐린 그림자만 릴 안에 보인다
+              // 그림자 값은 ctx.scale(dpr)을 따르지 않아 배율을 곱한다
+              const s = ctx.getTransform().a;
+              ctx.save();
+              ctx.shadowColor = ink; ctx.shadowBlur = 14 * s; ctx.shadowOffsetX = 10000 * s;
+              ctx.fillStyle = ink; ctx.fillText(text, x + reelW / 2 - 10000, y);
+              ctx.restore();
+            } else {
+              ctx.fillStyle = ink; ctx.fillText(text, x + reelW / 2, y);
+            }
           }
         }
         // 위아래를 배경색으로 흐리게 해 가운데 줄에 시선이 가게 한다
@@ -247,6 +261,7 @@
       this.phase = "spin";
       this.speed = 0;
       this.stoppedCount = 0;
+      this.blurred = null;
       this.lastRow = [0, 0, 0];
       this.prev = performance.now();
       this.raf = requestAnimationFrame(this.frame);
@@ -285,6 +300,7 @@
       } else if (this.phase === "stopping") {
         const t = (now - this.stopStart) / 1000;
         this.reels.forEach((reel, i) => { reel.pos = this.plans[i].at(Math.min(t, this.plans[i].end)); });
+        this.blurred = this.plans.map((plan) => t >= plan.cruise); // 감속에 들어간 릴부터 가린다
         this.stoppedCount = this.plans.filter((plan) => t >= plan.end).length;
         this.ui.status(`멈춘 릴 ${this.stoppedCount}/3`);
         if (this.stoppedCount === 3) { this.finish(); return; }
@@ -298,6 +314,7 @@
 
     finish() {
       this.phase = "idle";
+      this.blurred = null; // 세 릴이 다 멈추면 한꺼번에 공개
       this.reels.forEach((reel, i) => { reel.pos = Math.round(this.plans[i].at(this.plans[i].end)); });
       this.draw(true);
       this.resolve(this.winner.name);
