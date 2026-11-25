@@ -20,7 +20,7 @@
       <div class="tabs" id="sajuTabs">
         <button type="button" data-mode="saju">내 사주</button>
         <button type="button" data-mode="compat">궁합</button>
-        <button type="button" data-mode="vtuber">버튜버 · 캐릭터</button>
+        <button type="button" data-mode="vtuber">버튜버</button>
       </div>
       <div class="grid-2">
         <form class="panel" id="sajuForm" autocomplete="off">
@@ -178,13 +178,13 @@
           <p class="muted" id="formError" role="alert"></p>
         </form>
         <form class="panel hidden" id="vtForm" autocomplete="off">
-          <h2>캐릭터 정보</h2>
+          <h2>버튜버 정보</h2>
           <p class="muted">
-            공식 프로필·설정에 나온 정보만 넣어 주세요. 빨간약 정보는 받지 않습니다.
+            공식 프로필에 나온 정보만 넣어 주세요. 빨간약 정보는 받지 않습니다.
           </p>
           <div class="form-grid">
             <label
-              >캐릭터 이름<input
+              >버튜버 이름<input
                 type="text"
                 id="vt-name"
                 maxlength="30"
@@ -194,14 +194,14 @@
             <label
               >보는 방식
               <select id="vt-mode">
-                <option value="character">설정 생일·나이로 성격 보기</option>
+                <option value="character">생일·나이로 성격 보기</option>
                 <option value="hybrid">하이브리드 — 생일 + 시주는 데뷔 방송 시각</option>
                 <option value="debut">데뷔 사주 — 첫 방송 순간 = 채널의 탄생</option>
               </select>
             </label>
             <div class="row vt-birth">
               <label
-                >설정 생일 월<input
+                >생일 월<input
                   type="number"
                   id="vt-month"
                   min="1"
@@ -231,7 +231,7 @@
                   style="width: 120px"
               /></label>
               <label
-                >설정 나이<input
+                >나이<input
                   type="number"
                   id="vt-age"
                   step="1"
@@ -270,7 +270,7 @@
             >
           </div>
           <button class="btn primary big" type="submit" style="width: 100%; margin-top: 0.8rem">
-            캐릭터 사주 보기
+            버튜버 사주 보기
           </button>
           <p class="muted" id="vtError" role="alert"></p>
         </form>

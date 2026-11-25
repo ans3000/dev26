@@ -1,4 +1,4 @@
-/* 버튜버·캐릭터 사주 화면. 계산은 VtuberCore, 표·칸 모양은 saju-app.js의 SajuView를 같이 쓴다. */
+/* 버튜버 사주 화면. 계산은 VtuberCore, 표·칸 모양은 saju-app.js의 SajuView를 같이 쓴다. */
 (function () {
   "use strict";
   const { el, $, store } = Common;
@@ -15,7 +15,14 @@
   function fillOptions() {
     const species = $("#vt-species");
     species.append(el("option", { value: "" }, "선택 안 함"));
-    for (const name of Object.keys(VT.flavor_correction.species_element)) species.append(el("option", { value: name }, name));
+    // 인간·이세계 / 동물·수인 / 인외 묶음으로 보여 준다
+    const groups = new Map();
+    for (const [name, sp] of Object.entries(VT.flavor_correction.species_element)) {
+      const g = sp.group || "기타";
+      if (!groups.has(g)) groups.set(g, el("optgroup", { label: g }));
+      groups.get(g).append(el("option", { value: name }, name));
+    }
+    species.append(...groups.values());
     renderColors();
   }
 
@@ -30,7 +37,7 @@
 
   function readInput() {
     const name = $("#vt-name").value.trim();
-    if (!name) throw new Error("캐릭터 이름을 넣어 주세요");
+    if (!name) throw new Error("버튜버 이름을 넣어 주세요");
     const [bh, bm] = $("#vt-time").value ? $("#vt-time").value.split(":").map(Number) : [null, null];
     let debut = null;
     if ($("#vt-debutDate").value) {
@@ -54,13 +61,15 @@
     $("#vt-month").value = v.month ?? ""; $("#vt-day").value = v.day ?? "";
     $("#vt-year").value = v.birthYear ?? ""; $("#vt-age").value = v.loreAge ?? ""; $("#vt-ageFixed").checked = Boolean(v.ageFixed);
     $("#vt-time").value = v.raw?.time || ""; $("#vt-debutDate").value = v.raw?.debutDate || ""; $("#vt-debutTime").value = v.raw?.debutTime || "20:00";
-    $("#vt-gender").value = v.daewoonGender || "여"; $("#vt-species").value = v.species || "";
+    // 예전에 저장된 종족이 목록에서 바뀌었으면(예: '엘프·정령·요정') 선택 안 함으로 둔다
+    $("#vt-gender").value = v.daewoonGender || "여";
+    $("#vt-species").value = VT.flavor_correction.species_element[v.species] ? v.species : "";
     $("#vt-flavor").checked = v.flavorOn !== false; $("#vt-fan").checked = v.withFan !== false;
     colors = v.colors || [];
     renderColors();
   }
 
-  /** 데뷔 사주는 설정 생일 칸을 쓰지 않으므로 흐리게 한다. */
+  /** 데뷔 사주는 생일 칸을 쓰지 않으므로 흐리게 한다. */
   function syncMode() {
     document.querySelectorAll(".vt-birth").forEach((row) => row.classList.toggle("dim", $("#vt-mode").value === "debut"));
   }
@@ -83,7 +92,7 @@
     const dm = D.dayMaster[S.STEMS[r.idx.day % 10][0]];
     const name = r.input.name;
     const blocks = [
-      section(`${name}의 캐릭터 사주`,
+      section(`${name}의 버튜버 사주`,
         el("p", { class: "vt-summary" }, `「${r.concept.keyword}」 · ${dm.image}의 기운 · 추천 콘텐츠: ${r.content.list[0]}`),
         wongukTable({ pillars: { indexes: r.idx } }),
         el("p", { class: "muted" }, `계산한 날짜: ${r.birth.year}-${V.pad(r.birth.month)}-${V.pad(r.birth.day)}${r.birth.hour !== null ? ` ${V.pad(r.birth.hour)}:${V.pad(r.birth.minute)}` : ""} · 경도 보정 없음`),
@@ -120,7 +129,7 @@
     } else if (r.input.withFan) {
       blocks.push(el("p", { class: "muted" }, "팬 궁합을 보려면 '내 사주' 탭에서 내 정보를 넣고 한 번 '사주 보기'를 눌러 주세요."));
     }
-    blocks.push(el("p", { class: "warn" }, `캐릭터 설정 기반 오락 콘텐츠입니다. ${r.disclaimer}`));
+    blocks.push(el("p", { class: "warn" }, `버튜버 프로필 기반 오락 콘텐츠입니다. ${r.disclaimer}`));
     $("#report").replaceChildren(...blocks);
   }
 

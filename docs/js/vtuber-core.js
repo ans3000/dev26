@@ -1,6 +1,6 @@
 /*
- * 버튜버·RP 캐릭터 사주(순수 로직). 규칙은 saju-data/json/vtuber_rp_saju.json 을 따른다.
- * - 캐릭터 뒤의 실제 인물 정보는 받지 않는다. 공식 설정 생일·나이·데뷔 시각만 쓴다.
+ * 버튜버 사주(순수 로직). 규칙은 saju-data/json/vtuber_rp_saju.json 을 따른다.
+ * - 캐릭터 뒤의 실제 인물 정보는 받지 않는다. 공식 프로필의 생일·나이·데뷔 시각만 쓴다.
  * - 캐릭터 출생지는 가상이라 경도 보정(진태양시)을 끈다.
  */
 (function (root) {
@@ -27,9 +27,9 @@
     }
     let { month, day } = input;
     if (!month || !day) {
-      if (!debut) throw new Error("설정 생일이나 데뷔 일시 중 하나는 있어야 합니다");
+      if (!debut) throw new Error("생일이나 데뷔 일시 중 하나는 있어야 합니다");
       ({ month, day } = debut);
-      flags.push("설정 생일이 없어 데뷔 날짜를 생일로 사용");
+      flags.push("생일이 없어 데뷔 날짜를 생일로 사용");
     }
     const year = resolveYear(input, month, day, flags);
     if (month === 2 && day === 29 && !isLeap(year)) { day = 28; flags.push("2월 29일 → 평년이라 2월 28일 사용"); }
@@ -39,18 +39,18 @@
     let minute = null;
     if (input.birthHour !== null && input.birthHour !== undefined) { hour = input.birthHour; minute = input.birthMinute || 0; }
     else if (input.mode === "hybrid" && debut) { hour = debut.hour; minute = debut.minute; flags.push("시주는 데뷔 방송 시각으로 채움(하이브리드)"); }
-    else flags.push("설정 시각이 없어 시주 없이 삼주로 봄");
+    else flags.push("태어난 시각이 없어 시주 없이 삼주로 봄");
     return { year, month, day, hour, minute, flags };
   }
 
-  /** 출생 연도: 설정 연도 → 설정 나이 역산 → 데뷔 연도 순서. */
+  /** 출생 연도: 출생 연도 → 나이 역산 → 데뷔 연도 순서. */
   function resolveYear(input, month, day, flags) {
     if (input.birthYear) return input.birthYear;
     const debut = input.debut;
     const age = input.loreAge;
     if (age !== null && age !== undefined && age !== "") {
       const ref = input.ageFixed || !input.refYear ? (debut ? debut.year : input.refYear) : input.refYear;
-      if (!ref) throw new Error("설정 나이를 쓰려면 데뷔 일시나 기준 연도가 필요합니다");
+      if (!ref) throw new Error("나이를 쓰려면 데뷔 일시나 기준 연도가 필요합니다");
       const whole = Math.trunc(age);
       let year = ref - whole;
       // 보통 나이면 기준일(데뷔일)에 생일이 아직 안 지났을 때 1년 더 뺀다.
@@ -68,7 +68,7 @@
       return proxy;
     }
     if (debut) { flags.push("나이 미상 → 데뷔 연도를 출생 연도로 사용"); return debut.year; }
-    throw new Error("출생 연도·설정 나이·데뷔 일시 중 하나는 있어야 합니다");
+    throw new Error("출생 연도·나이·데뷔 일시 중 하나는 있어야 합니다");
   }
 
   /** 종족·테마색 연출 보정(원국에는 넣지 않음). 더하는 양은 최대 max_total. */
