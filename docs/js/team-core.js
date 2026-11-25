@@ -3,6 +3,7 @@
  * 균형 모드: 강한 티어부터 한 명씩 넣는다. 받을 팀은
  *   ① 이 티어를 가장 적게 가진 팀 → ② 그중 사람이 가장 적은 팀 → ③ 그중 전력 합이 가장 약한 팀 → ④ 무작위.
  *   ①이 먼저라 같은 티어는 팀마다 최대 1명 차이로 고르게 퍼진다.
+ * 어느 모드든 팀 인원은 최대 1명 차이를 넘지 않는다(남는 사람은 서로 다른 팀에 1명씩, 균형 모드면 약한 팀부터).
  */
 (function (root) {
   "use strict";
@@ -25,12 +26,18 @@
     /** 후보 팀 중 score가 가장 작은 팀들만 남긴다. */
     const keepMin = (list, score) => { const best = Math.min(...list.map(score)); return list.filter((t) => score(t) === best); };
 
+    // 인원은 팀마다 최대 1명 차이: 모두 base명씩, 남는 extra명은 서로 다른 팀에 1명씩 더 넣는다
+    const base = Math.floor(players.length / teamCount);
+    const extra = players.length % teamCount;
+    const canTake = (t) => t.members.length < base
+      || (t.members.length === base && teams.filter((x) => x.members.length > base).length < extra);
+
     const order = balanced
       // 티어 1 → 5 → 미지정 순서. 같은 티어끼리는 섞는다
       ? [1, 2, 3, 4, 5, null].flatMap((t) => Common.shuffle(players.filter((p) => (p.tier ?? null) === t), rng))
       : Common.shuffle(players, rng);
     for (const player of order) {
-      let candidates = teams;
+      let candidates = teams.filter(canTake);
       if (balanced) candidates = keepMin(candidates, (t) => countOf(t, tierKey(player)));
       candidates = keepMin(candidates, (t) => t.members.length);
       if (balanced) candidates = keepMin(candidates, (t) => t.power);
@@ -41,6 +48,14 @@
     // 한 팀 안에서는 강한 티어부터 보이게 정렬
     for (const t of teams) t.members.sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9));
     return teams;
+  }
+
+  /**
+   * 혼자인 팀이 생기지 않게 팀 수를 맞춘다. 예: 5명을 4팀 → 2팀(3·2명).
+   * 3명 이하는 어떻게 나눠도 1명 팀이 생기므로 2팀으로 둔다.
+   */
+  function fitTeamCount(playerCount, teamCount) {
+    return Math.max(2, Math.min(teamCount, Math.floor(playerCount / 2)));
   }
 
   /** 팀마다 티어별 인원 수. */
@@ -56,7 +71,7 @@
     return Math.max(...powers) - Math.min(...powers);
   }
 
-  const api = { splitTeams, tierCounts, powerGap, powerOf, TIER_POWER };
+  const api = { splitTeams, fitTeamCount, tierCounts, powerGap, powerOf, TIER_POWER };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TeamCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

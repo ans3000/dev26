@@ -51,9 +51,8 @@
     tick,
     status: (text) => { $("#stageStatus").textContent = text; },
     requestDraw: (play) => runDraw(play) || Promise.resolve(),
-    // 팀 나누기: 명단 전체를 쓰고, 결과 리스트에 편성을 한 줄로 남긴다
+    // 팀 나누기: 명단 전체를 쓴다(결과 리스트에는 남기지 않음)
     allEntries: () => state.entries,
-    recordResult: (row) => { state.winners.push({ ...row, time: new Date().toLocaleTimeString() }); save(); renderWinners(); },
   };
 
   // ---------- 그리기 ----------
@@ -63,10 +62,18 @@
   function renderEntries() {
     const won = new Set(state.winners.map((w) => w.name));
     const total = state.entries.reduce((s, e) => s + e.weight, 0);
-    $("#entryCount").textContent = `${state.entries.length}명 · 추첨공 ${total}개 · 남은 ${remaining().length}명`;
+    // 팀 나누기는 한 사람 = 한 명이고 모두가 들어가므로 추첨공 개수·중복 당첨 방지가 필요 없다
+    const teamMode = Boolean(state.engine && state.engine.isTeam);
+    $("#entryCount").textContent = teamMode ? `${state.entries.length}명`
+      : `${state.entries.length}명 · 추첨공 ${total}개 · 남은 ${remaining().length}명`;
+    document.body.classList.toggle("team-mode", teamMode); // 설명도 탭에 맞는 것만 보이게
+    $("#addWeight").classList.toggle("hidden", teamMode);
+    $("#noDup").closest("label").classList.toggle("hidden", teamMode);
+    $("#resultPanel").classList.toggle("hidden", teamMode); // 팀 편성은 화면의 팀 카드가 곧 결과
     // 팀 나누기 탭에서만 티어 칸을 보여 준다
     const showTier = Boolean(state.engine && state.engine.showsTier);
     $("#entryList").classList.toggle("with-tier", showTier);
+    $("#entryList").classList.toggle("team-mode", teamMode);
     const rows = state.entries.slice(0, MAX_ROWS).map((e, i) => {
       const nameInput = el("input", { type: "text", value: e.name, class: "nm", "aria-label": "이름" });
       nameInput.addEventListener("change", () => renameEntry(i, nameInput.value));
@@ -79,7 +86,7 @@
         tierSelect.addEventListener("change", () => setTier(i, tierSelect.value));
       }
       return el("li", { class: state.noDup && won.has(e.name) && !showTier ? "won" : "" },
-        el("span", { class: "no" }, i + 1), nameInput, tierSelect, weightInput,
+        el("span", { class: "no" }, i + 1), nameInput, tierSelect, teamMode ? null : weightInput,
         el("button", { class: "del", type: "button", title: "빼기", onclick: () => removeEntry(i) }, "×"));
     });
     if (state.entries.length > MAX_ROWS) rows.push(el("li", { class: "empty" }, `… 외 ${state.entries.length - MAX_ROWS}명 (추첨에는 모두 들어갑니다)`));

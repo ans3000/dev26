@@ -36,6 +36,8 @@
 .result-list details li { display: list-item; border: none; padding: 0; font-size: .82rem; }
 /* 팀 나누기 */
 .entry-list.with-tier li { grid-template-columns: 2rem 1fr 48px 64px 28px; }
+body.team-mode .draw-only, body:not(.team-mode) .team-only { display: none; } /* 탭에 맞는 설명만 */
+.entry-list.with-tier.team-mode li { grid-template-columns: 2rem 1fr 48px 28px; } /* 팀 나누기: 추첨공 칸 없음 */
 .result-list li details ol li { break-inside: avoid; }
 .entry-list li select { padding: .15rem .2rem; border-radius: 6px; }
 .team-empty { padding: 3rem 1rem; text-align: center; }

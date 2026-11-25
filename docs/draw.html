@@ -40,15 +40,17 @@
           <details class="fold" style="margin-top:.6rem">
             <summary>파일·붙여 넣기는 이렇게 읽어요</summary>
             <div class="fold-body muted file-help">
-              <p><b>붙여 넣기 · txt</b>: 줄바꿈, 쉼표(,), 탭, 세미콜론(;), 슬래시(/)로 이름을 나눕니다. <code>홍길동*3</code>처럼 쓰면 추첨공 3개, <code>홍길동#2</code>는 팀 나누기 2티어.</p>
+              <!-- draw-only: 추첨 탭에서만, team-only: 팀 나누기 탭에서만 보인다 -->
+              <p class="draw-only"><b>붙여 넣기 · txt</b>: 줄바꿈, 쉼표(,), 탭, 세미콜론(;), 슬래시(/)로 이름을 나눕니다. <code>홍길동*3</code>처럼 쓰면 추첨공 3개.</p>
+              <p class="team-only"><b>붙여 넣기 · txt</b>: 줄바꿈, 쉼표(,), 탭, 세미콜론(;), 슬래시(/)로 이름을 나눕니다. <code>홍길동#2</code>처럼 쓰면 2티어(1이 가장 강함).</p>
               <p><b>csv · 엑셀(xlsx)</b>: 첫 번째 시트에서 머리글이 <code>이름 · 성명 · name · 닉네임 · 참가자 · 아이디</code>인 열을 이름으로 씁니다. 머리글이 없으면 글자가 가장 많은 열을 이름으로 봅니다.</p>
-              <p>추첨공(가중치): 머리글에 <code>추첨 · 응모 · 횟수 · 개수 · 공 · 티켓 · count</code>가 들어간 숫자 열, 없으면 이름 바로 오른쪽(또는 왼쪽)의 숫자 열. 비어 있으면 모두 1개.</p>
-              <p>팀 나누기 티어: 머리글이 <code>티어 · tier · 등급 · 랭크</code>인 열(1~5).</p>
-              <p>전화번호처럼 생긴 값과 <code>전화 · 연락처 · 번호</code> 열은 쓰지 않습니다. 같은 이름은 추첨공을 합칩니다. 파일을 올리면 지금 명단에 더해집니다. 옛 .xls는 .xlsx나 .csv로 저장해 올려 주세요.</p>
+              <p class="draw-only">추첨공(가중치): 머리글에 <code>추첨 · 응모 · 횟수 · 개수 · 공 · 티켓 · count</code>가 들어간 숫자 열, 없으면 이름 바로 오른쪽(또는 왼쪽)의 숫자 열. 비어 있으면 모두 1개.</p>
+              <p class="team-only">티어: 머리글이 <code>티어 · tier · 등급 · 랭크</code>인 열(1~5). 없으면 티어 미지정.</p>
+              <p>전화번호처럼 생긴 값과 <code>전화 · 연락처 · 번호</code> 열은 쓰지 않습니다.<span class="draw-only"> 같은 이름은 추첨공을 합칩니다.</span><span class="team-only"> 같은 이름은 한 명으로 칩니다.</span> 파일을 올리면 지금 명단에 더해집니다. 옛 .xls는 .xlsx나 .csv로 저장해 올려 주세요.</p>
             </div>
           </details>
         </section>
-        <section class="panel">
+        <section class="panel" id="resultPanel">
           <div class="row" style="justify-content:space-between">
             <h2 style="margin:0">결과 <span class="count-badge" id="resultCount"></span></h2>
             <div class="row">

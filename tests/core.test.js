@@ -362,6 +362,29 @@ test("팀 나누기: 인원 차이는 최대 1명, 같은 티어는 팀마다 �
   }
 });
 
+test("팀 나누기: 티어가 한쪽에 몰려도 인원은 최대 1명 차이(남는 사람은 1명씩 나눔)", () => {
+  const rng = seeded(33);
+  for (let n = 4; n <= 23; n++) {
+    for (const teamCount of [2, 3, 4, 5]) {
+      if (n < teamCount) continue;
+      // 1티어가 잔뜩, 나머지 소수 — 티어 우선 규칙만으로는 인원이 벌어질 수 있는 분포
+      const players = Array.from({ length: n }, (_, i) => ({ name: `p${i}`, tier: i % 7 === 0 ? 5 : i % 3 === 0 ? null : 1 }));
+      for (const balanced of [true, false]) {
+        const sizes = Team.splitTeams(players, teamCount, { balanced, rng: rng.int }).map((t) => t.members.length);
+        assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `${n}명 ${teamCount}팀 ${sizes}`);
+      }
+    }
+  }
+});
+
+test("팀 나누기: 혼자인 팀이 생기면 팀 수를 줄인다", () => {
+  assert.equal(Team.fitTeamCount(5, 4), 2);  // 2·1·1·1 대신 3·2
+  assert.equal(Team.fitTeamCount(7, 4), 3);  // 2·2·2·1 대신 3·2·2
+  assert.equal(Team.fitTeamCount(8, 4), 4);
+  assert.equal(Team.fitTeamCount(20, 6), 6);
+  assert.equal(Team.fitTeamCount(3, 3), 2);  // 3명은 2팀(2·1)이 최선
+});
+
 test("팀 나누기: 균형 모드가 무작위보다 전력 차이가 작다(평균)", () => {
   const rng = seeded(32);
   const players = Array.from({ length: 20 }, (_, i) => ({ name: `p${i}`, tier: (i % 5) + 1 }));
