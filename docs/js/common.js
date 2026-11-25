@@ -1,0 +1,134 @@
+/* 모든 페이지가 함께 쓰는 도구: 난수, DOM 만들기, 저장소, 테마, 상단 메뉴. */
+(function (root) {
+  "use strict";
+
+  // ---------- 난수 ----------
+  // Math.random 대신 crypto를 쓴다. 추첨 결과를 예측하기 어렵게 하기 위해서다.
+  function cryptoUint32() {
+    const buf = new Uint32Array(1);
+    root.crypto.getRandomValues(buf);
+    return buf[0];
+  }
+
+  /** 0 이상 max 미만 정수. 나머지 연산 편향(modulo bias)을 없애려고 범위를 넘는 값은 버린다. */
+  function randomInt(max, source = cryptoUint32) {
+    if (max <= 0) throw new Error("max must be positive");
+    const limit = Math.floor(0x100000000 / max) * max;
+    let value;
+    do { value = source(); } while (value >= limit);
+    return value % max;
+  }
+
+  /** 0 이상 1 미만 실수(32비트 두 개로 53비트 정밀도). */
+  function randomFloat(source = cryptoUint32) {
+    const high = source() >>> 5;
+    const low = source() >>> 6;
+    return (high * 67108864 + low) / 9007199254740992;
+  }
+
+  function shuffle(list, rng = randomInt) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = rng(i + 1);
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  /** items 중 하나를 weightOf(item) 비율로 고른다. */
+  function weightedPick(items, weightOf, floatRng = randomFloat) {
+    const total = items.reduce((sum, item) => sum + weightOf(item), 0);
+    if (total <= 0) return null;
+    let point = floatRng() * total;
+    for (const item of items) {
+      point -= weightOf(item);
+      if (point < 0) return item;
+    }
+    return items[items.length - 1];
+  }
+
+  // ---------- DOM ----------
+  /** el("div", {class: "a", onclick: fn}, "글자", childNode) — innerHTML을 쓰지 않아 XSS를 막는다. */
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
+      else if (key === "class") node.className = value;
+      else if (key === "dataset") Object.assign(node.dataset, value);
+      else if (key in node && typeof value !== "string") node[key] = value;
+      else node.setAttribute(key, value === true ? "" : value);
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(child instanceof Node ? child : String(child));
+    }
+    return node;
+  }
+
+  const $ = (selector, scope = document) => scope.querySelector(selector);
+  const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
+
+  // ---------- 저장소 ----------
+  // 사파리 사생활 보호 모드 등에서 localStorage가 예외를 던질 수 있어 감싼다.
+  const store = {
+    get(key, fallback) {
+      try {
+        const raw = root.localStorage.getItem(key);
+        return raw === null ? fallback : JSON.parse(raw);
+      } catch { return fallback; }
+    },
+    set(key, value) {
+      try { root.localStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장 실패는 무시 */ }
+    },
+  };
+
+  // ---------- 테마·메뉴 ----------
+  const PAGES = [
+    ["index.html", "홈"],
+    ["ark.html", "랜덤 편성"],
+    ["gacha.html", "헤드헌팅"],
+    ["saju.html", "사주"],
+    ["draw.html", "추첨"],
+  ];
+
+  function applyTheme(theme) {
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+  }
+
+  function mountHeader() {
+    const here = location.pathname.split("/").pop() || "index.html";
+    const nav = el("nav", { class: "site-nav" },
+      PAGES.map(([href, label]) => el("a", { href, class: href === here ? "active" : null }, label)));
+    const themeButton = el("button", {
+      class: "theme-btn", type: "button", title: "라이트/다크 전환",
+      onclick() {
+        const dark = document.documentElement.dataset.theme
+          ? document.documentElement.dataset.theme === "dark"
+          : root.matchMedia("(prefers-color-scheme: dark)").matches;
+        const next = dark ? "light" : "dark";
+        applyTheme(next);
+        store.set("theme", next);
+      },
+    }, "◐");
+    document.body.prepend(el("header", { class: "site-header" },
+      el("a", { class: "brand", href: "index.html" }, "LAB26"), nav, themeButton));
+  }
+
+  function toast(message) {
+    const box = el("div", { class: "toast" }, message);
+    document.body.append(box);
+    setTimeout(() => box.classList.add("show"), 10);
+    setTimeout(() => { box.classList.remove("show"); setTimeout(() => box.remove(), 300); }, 2200);
+  }
+
+  const api = { randomInt, randomFloat, shuffle, weightedPick, el, $, $$, store, applyTheme, mountHeader, toast, cryptoUint32 };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.Common = api;
+
+  if (typeof document !== "undefined") {
+    applyTheme(store.get("theme", null));
+    document.addEventListener("DOMContentLoaded", mountHeader);
+  }
+})(typeof window !== "undefined" ? window : globalThis);

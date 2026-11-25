@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사주 보기 — 사주 원국 · 오행 · 대운 | LAB26</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/saju.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <main>
+    <div class="page-title">
+      <h1>사주 보기</h1>
+      <p class="muted">생년월일시로 사주팔자 원국, 오행, 십신, 신살, 대운을 계산합니다. 오락·참고용입니다.</p>
+    </div>
+    <div class="grid-2">
+      <form class="panel" id="sajuForm" autocomplete="off">
+        <h2>출생 정보</h2>
+        <div class="form-grid">
+          <label>이름(선택)<input type="text" id="name" maxlength="20" placeholder="홍길동"></label>
+          <div>성별
+            <div class="row">
+              <label class="inline"><input type="radio" name="gender" value="여" checked> 여</label>
+              <label class="inline"><input type="radio" name="gender" value="남"> 남</label>
+            </div>
+          </div>
+          <div>달력
+            <div class="row">
+              <label class="inline"><input type="radio" name="cal" value="solar" checked> 양력</label>
+              <label class="inline"><input type="radio" name="cal" value="lunar"> 음력</label>
+              <label class="inline" id="leapWrap"><input type="checkbox" id="leap"> 윤달</label>
+            </div>
+          </div>
+          <div class="row">
+            <label>년<input type="number" id="year" min="1901" max="2099" value="1995" style="width:90px"></label>
+            <label>월<input type="number" id="month" min="1" max="12" value="5" style="width:70px"></label>
+            <label>일<input type="number" id="day" min="1" max="31" value="15" style="width:70px"></label>
+          </div>
+          <div class="row">
+            <label>태어난 시각<input type="time" id="time" value="09:30"></label>
+            <label class="inline"><input type="checkbox" id="unknownTime"> 시간 모름</label>
+          </div>
+          <label>태어난 곳
+            <select id="city"></select>
+          </label>
+        </div>
+        <details class="fold" style="margin-top:.6rem">
+          <summary>계산 옵션</summary>
+          <div class="fold-body">
+            <label class="inline"><input type="checkbox" id="trueSolar" checked> 진태양시(경도) 보정 — 서울은 약 32분 늦춰 봅니다</label>
+            <div style="margin-top:.4rem">자시(23~01시) 처리
+              <select id="jasiMode">
+                <option value="tong">통자시: 23시부터 다음 날(가장 흔함)</option>
+                <option value="ya">야자시: 자정에 날짜 변경</option>
+              </select>
+            </div>
+            <p class="muted">서머타임(1948~1960, 1987~1988)과 옛 표준시(1954~1961, UTC+8:30)는 자동 반영됩니다.</p>
+          </div>
+        </details>
+        <button class="btn primary big" type="submit" style="width:100%;margin-top:.8rem">사주 보기</button>
+        <p class="muted" id="formError" role="alert"></p>
+      </form>
+      <section id="report"><div class="panel muted">왼쪽에 출생 정보를 넣고 '사주 보기'를 누르세요.</div></section>
+    </div>
+  </main>
+  <script src="data/saju.js"></script>
+  <script src="js/saju-core.js"></script>
+  <script src="js/saju-app.js"></script>
+</body>
+</html>

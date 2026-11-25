@@ -1,0 +1,23 @@
+.form-grid { display: grid; gap: .7rem; }
+.form-grid label { display: grid; gap: .2rem; }
+.form-grid label.inline { display: inline-flex; }
+.wonguk { width: 100%; border-collapse: separate; border-spacing: 6px; text-align: center; }
+.wonguk th { font-size: .8rem; color: var(--muted); font-weight: 600; }
+.wonguk td.char { font-size: 2rem; font-weight: 800; border-radius: 10px; padding: .4rem 0; line-height: 1.1; }
+.wonguk td.char small { display: block; font-size: .75rem; font-weight: 500; }
+.wonguk td.sub { font-size: .8rem; color: var(--muted); }
+.el-목 { background: #3f9a4f; color: #fff; } .el-화 { background: #d9483b; color: #fff; }
+.el-토 { background: #d8a73a; color: #1d1d1d; } .el-금 { background: #e9e9ec; color: #1d1d1d; border: 1px solid #c8c8cc; }
+.el-수 { background: #24334a; color: #fff; }
+.bar-row { display: grid; grid-template-columns: 2.5rem 1fr 3.2rem; gap: .5rem; align-items: center; margin: .25rem 0; }
+.bar { height: 14px; border-radius: 7px; background: var(--panel-2); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 7px; }
+.daewoon { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .3rem; }
+.daewoon > div { min-width: 64px; text-align: center; border: 1px solid var(--line); border-radius: 8px; padding: .3rem; background: var(--panel-2); font-size: .8rem; }
+.daewoon > div.now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.daewoon b { display: block; font-size: 1.15rem; }
+.tag-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tag-list span { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: .15rem .5rem; font-size: .85rem; }
+.warn { border-left: 4px solid var(--accent-2); padding: .5rem .7rem; background: var(--panel-2); border-radius: 6px; }
+.kv { display: grid; grid-template-columns: 7rem 1fr; gap: .3rem .7rem; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }

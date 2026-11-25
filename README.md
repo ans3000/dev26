@@ -1,0 +1,36 @@
+# LAB26
+
+명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 추첨기(룰렛/가라폰/슬롯머신/핀볼)를 담은 정적 사이트.
+외부 라이브러리·폰트 없이 동작하고, `docs/index.html`을 그냥 열어도(file://) 돌아간다.
+
+## GitHub Pages 배포
+1. 이 폴더를 저장소에 올린다.
+2. Settings → Pages → Source: `Deploy from a branch`, Branch: `main`, 폴더: `/docs`.
+3. `https://<아이디>.github.io/<저장소>/` 로 접속.
+
+## 구조
+```
+docs/
+  index.html ark.html gacha.html saju.html draw.html
+  css/       style.css(공통) + 페이지별
+  js/        common.js(난수·DOM·저장)
+             *-core.js  순수 로직(node로 테스트)   *-app.js  화면
+             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 11개) draw-parse.js(txt/csv/xlsx)
+  data/      operators.js, saju.js  ← tools/build_data.py 가 만든다
+  images/ops/ 오퍼레이터 아이콘
+tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성)
+tests/       node:test (node --test tests/*.test.js)
+```
+
+## 데이터 다시 만들기
+```
+python tools/build_data.py <arknights_operators 폴더> <saju-data 폴더>
+```
+한정 오퍼레이터 목록은 `build_data.py`의 `LIMITED_SERIES`에서 고친다(새 한정이 나오면 추가).
+
+## 메모
+- 헤드헌팅: 6★2%·5★8%·4★50%·3★40%, 50회 이후 회당 +2%, 첫 10회 5★ 보장, 일반 150/300회 픽업 보장, 한정 35/35/30(이전 한정 5배)·300회 교환.
+  풀은 글로벌 3~6★에서 콜라보·한정을 뺀 목록이라, 배포·상점 전용 오퍼레이터가 섞일 수 있다.
+- 사주: 파이썬 참조 구현(saju_calc.py, analysis.py)과 400개 시각에서 결과가 같은지 테스트한다.
+- 핀볼 맵 추가: draw-pinball-maps.js의 MAPS에 build()를 하나 더 넣는다. tests/pinball.test.js가 '끝까지 도착하는지'를 자동으로 검사한다.
+- xlsx는 브라우저 내장 DecompressionStream으로 직접 푼다. 옛 .xls는 지원하지 않는다.

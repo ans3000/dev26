@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>추첨기 — 룰렛 · 가라폰 · 슬롯머신 · 핀볼 | LAB26</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/draw.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <main>
+    <div class="page-title">
+      <h1>추첨기</h1>
+      <p class="muted">명단을 붙여 넣거나 txt · csv · 엑셀(xlsx) 파일을 올리고, 원하는 방식으로 추첨하세요.</p>
+    </div>
+    <div class="grid-2">
+      <aside>
+        <section class="panel">
+          <h2>참가자 명단</h2>
+          <textarea id="nameInput" placeholder="이름을 줄바꿈 · 쉼표 · 슬래시로 구분해 넣으세요.&#10;예) 아미야, 켈시, 로도스&#10;추첨공 여러 개: 홍길동*3"></textarea>
+          <div class="row" style="margin-top:.5rem">
+            <label class="btn small" for="fileInput">파일 올리기 (txt · csv · xlsx)</label>
+            <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.xlsx,.xlsm,.xls" class="hidden">
+            <button class="btn small primary" type="button" id="applyText">명단 반영</button>
+            <button class="btn small danger" type="button" id="clearNames">비우기</button>
+          </div>
+          <p class="muted" id="parseInfo"></p>
+          <div class="row">
+            <label class="inline"><input type="checkbox" id="noDup" checked> 중복 당첨 방지</label>
+            <label class="inline"><input type="checkbox" id="sound"> 효과음</label>
+          </div>
+          <details class="fold" style="margin-top:.6rem" open>
+            <summary>명단 <span class="count-badge" id="entryCount"></span></summary>
+            <div class="fold-body"><ol class="entry-list" id="entryList"></ol></div>
+          </details>
+        </section>
+        <section class="panel">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">당첨자</h2>
+            <div class="row">
+              <button class="btn small" type="button" id="copyWinners">복사</button>
+              <button class="btn small danger" type="button" id="resetWinners">초기화</button>
+            </div>
+          </div>
+          <ol class="winner-list" id="winnerList"></ol>
+        </section>
+      </aside>
+
+      <section>
+        <div class="tabs" id="engineTabs">
+          <button type="button" data-engine="wheel">룰렛</button>
+          <button type="button" data-engine="garapon">가라폰</button>
+          <button type="button" data-engine="slot">슬롯머신</button>
+          <button type="button" data-engine="pinball">핀볼</button>
+        </div>
+        <div class="panel stage-panel">
+          <div class="row stage-controls">
+            <button class="btn primary big" type="button" id="startBtn">START</button>
+            <button class="btn small" type="button" id="skipBtn" disabled>바로 결과 보기</button>
+            <span id="engineOptions" class="row"></span>
+            <span class="muted" id="stageStatus"></span>
+          </div>
+          <div id="stage" class="stage"></div>
+          <p class="muted" id="engineHelp"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal hidden" id="winnerModal" role="dialog" aria-modal="true" aria-labelledby="winnerName">
+    <canvas id="confetti"></canvas>
+    <div class="modal-card">
+      <div class="muted">당첨!</div>
+      <div class="winner-name" id="winnerName"></div>
+      <button class="btn primary" type="button" id="closeModal">확인</button>
+    </div>
+  </div>
+
+  <script src="js/draw-parse.js"></script>
+  <script src="js/draw-engines.js"></script>
+  <script src="js/draw-pinball-maps.js"></script>
+  <script src="js/draw-pinball.js"></script>
+  <script src="js/draw-app.js"></script>
+</body>
+</html>

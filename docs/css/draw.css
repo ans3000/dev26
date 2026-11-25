@@ -1,0 +1,14 @@
+.entry-list, .winner-list { margin: 0; padding-left: 1.6rem; max-height: 260px; overflow: auto; font-size: .9rem; }
+.entry-list li.won { text-decoration: line-through; color: var(--muted); }
+.entry-list .w { color: var(--muted); font-size: .8rem; margin-left: .3rem; }
+.winner-list li { font-weight: 700; }
+.winner-list li small { font-weight: 400; color: var(--muted); margin-left: .4rem; }
+.stage-panel { padding: .8rem; }
+.stage-controls { margin-bottom: .6rem; }
+.stage { position: relative; width: 100%; display: grid; place-items: center; min-height: 420px; background: radial-gradient(circle at 50% 40%, var(--panel-2), var(--panel)); border-radius: 10px; overflow: hidden; }
+.stage canvas { display: block; max-width: 100%; touch-action: none; }
+.stage .overlay-text { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 1.1rem; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
+.modal canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.modal-card { position: relative; background: var(--panel); border-radius: 16px; padding: 1.6rem 2.4rem; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.4); animation: pop .4s ease both; min-width: 260px; }
+.winner-name { font-size: 2.4rem; font-weight: 900; margin: .3rem 0 1rem; color: var(--accent); word-break: break-all; }

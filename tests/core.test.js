@@ -1,0 +1,261 @@
+// node --test tests/  — 화면 없이 순수 로직만 검사한다.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const DOCS = path.join(__dirname, "..", "docs");
+global.window = global;
+require(path.join(DOCS, "data/operators.js"));
+require(path.join(DOCS, "data/saju.js"));
+const Common = require(path.join(DOCS, "js/common.js"));
+global.Common = Common;
+const Ark = require(path.join(DOCS, "js/ark-core.js"));
+const Gacha = require(path.join(DOCS, "js/gacha-core.js"));
+const Saju = require(path.join(DOCS, "js/saju-core.js"));
+const Parse = require(path.join(DOCS, "js/draw-parse.js"));
+const OPS = global.ARK_OPERATORS;
+
+/** 재현 가능한 난수(테스트용). */
+function seeded(seed) {
+  let s = seed >>> 0;
+  const next = () => { s = (s * 1664525 + 1013904223) >>> 0; return s; };
+  return { int: (max) => next() % max, float: () => next() / 0x100000000 };
+}
+
+// ---------- 공통 ----------
+test("randomInt는 범위 안의 값만 낸다", () => {
+  for (let i = 0; i < 2000; i++) {
+    const v = Common.randomInt(7);
+    assert.ok(v >= 0 && v < 7 && Number.isInteger(v));
+  }
+});
+
+// ---------- 명방 뽑기 ----------
+test("필터: 같은 항목은 OR, 다른 항목은 AND", () => {
+  const filter = { ...Ark.emptyFilter(), rarity: [6], position: ["가드", "메딕"] };
+  const result = Ark.applyFilter(OPS, filter);
+  assert.ok(result.length > 0);
+  assert.ok(result.every((op) => op.rarity === 6 && ["가드", "메딕"].includes(op.position)));
+  assert.ok(result.every((op) => op.server === "global"), "기본은 중국 선행 제외");
+});
+
+test("미션 후보가 수백 가지 이상 만들어진다", () => {
+  const pool = Ark.buildMissionPool(OPS.filter((o) => o.server === "global"));
+  assert.ok(pool.length >= 300, `미션 ${pool.length}개`);
+  assert.equal(new Set(pool.map((m) => m.key)).size, pool.length, "중복 미션 없음");
+});
+
+test("drawTeam은 중복 없이 인원을 채우고 모든 미션을 지킨다", () => {
+  const rng = seeded(1);
+  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
+  const must = pool.find((o) => o.rarity === 6);
+  const missions = [
+    { kind: "must", id: must.id },
+    { kind: "min", field: "position", value: "메딕", count: 3 },
+    { kind: "max", field: "rarity", value: 6, count: 2 },
+    { kind: "ban", field: "position", value: "스나이퍼" },
+  ];
+  for (let i = 0; i < 30; i++) {
+    const { ok, team } = Ark.drawTeam(pool, OPS, 12, missions, rng.int);
+    assert.ok(ok);
+    assert.equal(team.length, 12);
+    assert.equal(new Set(team.map((o) => o.id)).size, 12);
+    for (const m of missions) assert.ok(Ark.satisfies(team, m, true), Ark.describe(m, must.ko));
+  }
+});
+
+test("불가능한 미션 조합이면 ok=false", () => {
+  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
+  const missions = [{ kind: "uniqueClass" }];
+  assert.equal(Ark.drawTeam(pool, OPS, 9, missions, seeded(2).int, 20).ok, false, "클래스는 8개뿐");
+});
+
+test("미션을 필터에 적용: 금지·만·특정 인물 제외", () => {
+  const values = Ark.fieldValues(OPS);
+  const op = OPS[0];
+  const next = Ark.applyMissionsToFilter(Ark.emptyFilter(), [
+    { kind: "ban", field: "position", value: "가드" },
+    { kind: "only", field: "rarity", value: 5, upTo: true },
+    { kind: "mustNot", id: op.id },
+  ], values);
+  const result = Ark.applyFilter(OPS, next);
+  assert.ok(result.length > 0);
+  assert.ok(result.every((o) => o.position !== "가드" && o.rarity <= 5 && o.id !== op.id));
+});
+
+test("randomMissions는 실제로 뽑을 수 있는 조합만 준다", () => {
+  const rng = seeded(3);
+  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
+  const missionPool = Ark.buildMissionPool(pool);
+  for (let i = 0; i < 10; i++) {
+    const picked = Ark.randomMissions(missionPool, 4, pool, OPS, 12, rng.int);
+    assert.equal(picked.length, 4);
+    assert.ok(Ark.drawTeam(pool, OPS, 12, picked, rng.int).ok);
+  }
+});
+
+test("통합전략: 모집권 클래스만, 이미 모집한 사람은 다시 안 나온다", () => {
+  const rng = seeded(4);
+  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
+  const roster = [];
+  const vanguards = pool.filter((o) => o.position === "뱅가드").length;
+  for (let i = 0; i < vanguards; i++) roster.push(Ark.pickRecruit(pool, "뱅가드", roster, [], rng.int));
+  assert.ok(roster.every((o) => o.position === "뱅가드"));
+  assert.equal(new Set(roster.map((o) => o.id)).size, vanguards);
+  assert.equal(Ark.pickRecruit(pool, "뱅가드", roster, [], rng.int), null);
+});
+
+// ---------- 헤드헌팅 ----------
+test("천장: 50회까지 2%, 51회째 4%, 99회째 100%", () => {
+  assert.equal(Gacha.rarityRates(0)[6], 0.02);
+  assert.equal(Gacha.rarityRates(49)[6], 0.02);
+  assert.ok(Math.abs(Gacha.rarityRates(50)[6] - 0.04) < 1e-12);
+  assert.equal(Gacha.rarityRates(98)[6], 1);
+  const r = Gacha.rarityRates(70);
+  assert.ok(Math.abs(r[3] + r[4] + r[5] + r[6] - 1) < 1e-12, "합은 1");
+});
+
+function standardBanner(pool) {
+  return { type: "standard", rateUp6: pool[6].slice(0, 2).map((o) => o.id), rateUp5: pool[5].slice(0, 3).map((o) => o.id) };
+}
+
+test("시뮬레이션 통계: 6★ 평균 약 2.9%, 6★ 사이 간격 최대 99회", () => {
+  const pool = Gacha.groupByRarity(Gacha.standardPool(OPS));
+  const banner = standardBanner(pool);
+  const counter = Gacha.newCounter();
+  const rng = seeded(5).float;
+  let gap = 0, maxGap = 0;
+  const N = 300000;
+  for (let i = 0; i < N; i++) {
+    const r = Gacha.pullOnce(banner, pool, counter, rng);
+    gap = r.rarity === 6 ? 0 : gap + 1;
+    maxGap = Math.max(maxGap, gap);
+  }
+  const six = counter.counts[6] / N;
+  assert.ok(six > 0.0275 && six < 0.0305, `6★ ${six}`); // 천장 포함 이론값 약 2.89%
+  assert.ok(maxGap <= 98, `최대 간격 ${maxGap}`);
+  const five = counter.counts[5] / N;
+  assert.ok(five > 0.075 && five < 0.085, `5★ ${five}`);
+});
+
+test("첫 10회 안에 5★ 이상 보장", () => {
+  const pool = Gacha.groupByRarity(Gacha.standardPool(OPS));
+  const banner = standardBanner(pool);
+  for (let seed = 0; seed < 300; seed++) {
+    const counter = Gacha.newCounter();
+    const rng = seeded(seed).float;
+    const results = Gacha.pullMany(banner, pool, counter, 10, rng);
+    assert.ok(results.some((r) => r.rarity >= 5));
+  }
+});
+
+test("일반 배너: 150회 동안 픽업 6★가 없으면 다음 6★는 픽업", () => {
+  const pool = Gacha.groupByRarity(Gacha.standardPool(OPS));
+  const banner = standardBanner(pool);
+  const counter = { ...Gacha.newCounter(), bannerPulls: 150, gotFiveUp: true, pity: 98 };
+  const result = Gacha.pullOnce(banner, pool, counter, () => 0.999); // 0.999면 원래는 픽업이 아님
+  assert.equal(result.rarity, 6);
+  assert.ok(banner.rateUp6.includes(result.id));
+  assert.ok(result.focus);
+});
+
+test("한정 배너: 6★ 중 픽업 2명이 약 70%, 한정 픽업 약 35%", () => {
+  const pool = Gacha.groupByRarity(Gacha.standardPool(OPS));
+  const limited = OPS.filter((o) => o.limited === "festival" && o.server === "global");
+  const banner = { type: "limited", series: "festival", rateUpLimited: limited[0].id, rateUp6: pool[6][0].id, rateUp5: [pool[5][0].id], previousLimited: limited.slice(1).map((o) => o.id) };
+  const counter = Gacha.newCounter();
+  const rng = seeded(9).float;
+  let six = 0, lim = 0, up = 0, prev = 0;
+  for (let i = 0; i < 400000; i++) {
+    const r = Gacha.pullOnce(banner, pool, counter, rng);
+    if (r.rarity !== 6) continue;
+    six++;
+    if (r.id === banner.rateUpLimited) lim++;
+    if (r.rateUp) up++;
+    if (banner.previousLimited.includes(r.id)) prev++;
+  }
+  assert.ok(Math.abs(up / six - 0.7) < 0.02, `픽업 ${up / six}`);
+  assert.ok(Math.abs(lim / six - 0.35) < 0.02, `한정 ${lim / six}`);
+  assert.ok(prev > 0, "이전 한정도 가끔 나온다");
+  assert.ok(Gacha.standardPool(OPS).every((o) => !o.limited && !o.collab));
+});
+
+// ---------- 사주 ----------
+test("사주: 파이썬 참조 구현과 400개 시각에서 원국·대운·용신이 같다", () => {
+  const cases = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/saju_ref.json"), "utf8"));
+  for (const c of cases) {
+    const p = Saju.calcPillars({ ...c.input, trueSolar: true }, global.SAJU_DATA);
+    const got = ["year", "month", "day", "hour"].map((k) => Saju.ganjiName(p.indexes[k]));
+    assert.deepEqual(got, c.pillars, JSON.stringify(c.input));
+    const dw = Saju.daewoon(p, c.input.gender, global.SAJU_DATA);
+    assert.deepEqual(dw.list.slice(0, 3).map((x) => x.name), c.dw);
+    const ys = Saju.yongsin(p.indexes);
+    assert.equal(ys.strength.level, c.level);
+    assert.equal(ys.gyeokguk.normal, c.gk);
+    assert.equal(ys.element, c.yong);
+  }
+});
+
+test("음력 변환: 설날·추석·윤달", () => {
+  const months = global.SAJU_DATA.lunarMonths;
+  assert.deepEqual(Saju.lunarToSolar(2024, 1, 1, false, months), { year: 2024, month: 2, day: 10 });
+  assert.deepEqual(Saju.lunarToSolar(2025, 8, 15, false, months), { year: 2025, month: 10, day: 6 });
+  assert.deepEqual(Saju.solarToLunar(2026, 2, 17, months), { year: 2026, month: 1, day: 1, leap: false });
+  assert.doesNotThrow(() => Saju.lunarToSolar(2023, 2, 1, true, months), "2023년 윤2월");
+  assert.throws(() => Saju.lunarToSolar(2024, 2, 1, true, months), "2024년엔 윤2월 없음");
+});
+
+test("서머타임(1988년 여름)은 UTC+10으로 계산한다", () => {
+  const t = global.SAJU_DATA.dstTransitions;
+  assert.equal(Saju.koreaOffsetHours(Date.UTC(1988, 6, 1, 12), t), 10);
+  assert.equal(Saju.koreaOffsetHours(Date.UTC(1958, 0, 1, 12), t), 8.5);
+  assert.equal(Saju.koreaOffsetHours(Date.UTC(2000, 0, 1, 12), t), 9);
+});
+
+test("일주 해석 표의 순서는 60갑자 순서와 같다", () => {
+  global.SAJU_DATA.ilju.forEach((row, i) => assert.equal(row.name, Saju.ganjiName(i)));
+});
+
+// ---------- 추첨 명단 ----------
+test("글 나누기: 줄바꿈·쉼표·슬래시, 이름*3", () => {
+  const entries = Parse.parseText("가, 나/다\n라*3\t마;Max3");
+  assert.deepEqual(entries.map((e) => e.name), ["가", "나", "다", "라", "마", "Max3"]);
+  assert.equal(entries[3].weight, 3);
+});
+
+test("CSV: 이름 열과 응모 수 열을 찾고 전화번호 열은 무시", () => {
+  const rows = Parse.parseCsv('번호,name,phone,tickets\n1,"Kim, A",010-1111-2222,2\n2,Lee,010-3333-4444,1\n');
+  const { entries, info } = Parse.parseTable(rows);
+  assert.deepEqual(entries, [{ name: "Kim, A", weight: 2 }, { name: "Lee", weight: 1 }]);
+  assert.match(info, /tickets/);
+});
+
+test("CSV: 머리글이 없으면 글자 열을 이름으로, 옆 숫자 열을 추첨공으로", () => {
+  const { entries } = Parse.parseTable(Parse.parseCsv("철수,3\n영희,1\n민수,2"));
+  assert.deepEqual(entries.map((e) => e.weight), [3, 1, 2]);
+});
+
+test("이름 옆이 전화번호면 추첨공으로 쓰지 않는다", () => {
+  const { entries } = Parse.parseTable([["이름", "전화"], ["가", "01012345678"], ["나", "01099998888"]]);
+  assert.ok(entries.every((e) => e.weight === 1));
+});
+
+test("XLSX: 공유 문자열·머리글·응모 횟수", async () => {
+  const buffer = fs.readFileSync(path.join(__dirname, "fixtures/entries.xlsx"));
+  const rows = await Parse.parseXlsx(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
+  const { entries, info } = Parse.parseTable(rows);
+  assert.deepEqual(entries, [{ name: "김철수", weight: 3 }, { name: "이영희", weight: 1 }, { name: "박<민수>", weight: 5 }]);
+  assert.match(info, /응모 횟수/);
+});
+
+test("XLSX: 머리글 없는 시트", async () => {
+  const buffer = fs.readFileSync(path.join(__dirname, "fixtures/noheader.xlsx"));
+  const { entries } = await Parse.parseFile("x.xlsx", buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength));
+  assert.deepEqual(entries, [{ name: "홍길동", weight: 2 }, { name: "아무개", weight: 1 }, { name: "tester", weight: 4 }]);
+});
+
+test("EUC-KR CSV도 읽는다", () => {
+  const bytes = new Uint8Array([0xc0, 0xcc, 0xb8, 0xa7, 0x0a, 0xc8, 0xab]); // "이름\n홍"
+  assert.equal(Parse.decodeText(bytes.buffer), "이름\n홍");
+});

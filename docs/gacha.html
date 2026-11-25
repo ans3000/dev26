@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>명일방주 헤드헌팅 시뮬레이터 | LAB26</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/gacha.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <main>
+    <div class="page-title">
+      <h1>헤드헌팅 시뮬레이터</h1>
+      <p class="muted">실제 게임과 같은 등급 확률(6★ 2% · 5★ 8% · 4★ 50% · 3★ 40%)과 천장·보장 규칙으로 동작합니다.</p>
+    </div>
+    <div class="tabs" id="typeTabs">
+      <button type="button" data-type="standard">일반 헤드헌팅</button>
+      <button type="button" data-type="limited">한정 헤드헌팅</button>
+    </div>
+
+    <section class="banner" id="banner">
+      <div class="banner-title" id="bannerTitle"></div>
+      <div class="banner-ops" id="bannerOps"></div>
+      <div class="banner-actions">
+        <button class="btn gold big" type="button" id="pull1">1회 헤드헌팅<small>합성옥 600</small></button>
+        <button class="btn primary big" type="button" id="pull10">10회 헤드헌팅<small>합성옥 6000</small></button>
+      </div>
+    </section>
+
+    <div class="grid-2" style="margin-top:1rem">
+      <aside>
+        <section class="panel">
+          <h2>현재 상태</h2>
+          <table class="data" id="stats"></table>
+          <button class="btn small" type="button" id="sparkBtn" style="margin-top:.6rem">300회 교환: 한정 오퍼레이터 받기</button>
+          <button class="btn small danger" type="button" id="resetCounter" style="margin-top:.6rem">기록 초기화</button>
+        </section>
+        <details class="fold panel" id="bannerSetup">
+          <summary>배너 설정 (픽업 오퍼레이터 고르기)</summary>
+          <div class="fold-body" id="setupBody"></div>
+        </details>
+        <details class="fold panel">
+          <summary>규칙 설명</summary>
+          <div class="fold-body muted" id="rulesBody"></div>
+        </details>
+      </aside>
+      <section>
+        <div class="panel">
+          <h2>결과</h2>
+          <div class="pull-grid" id="results"><p class="muted">버튼을 눌러 헤드헌팅을 시작하세요.</p></div>
+        </div>
+        <div class="panel">
+          <h2>5★ 이상 기록</h2>
+          <ol class="history" id="history"></ol>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="data/operators.js"></script>
+  <script src="js/gacha-core.js"></script>
+  <script src="js/gacha-app.js"></script>
+</body>
+</html>

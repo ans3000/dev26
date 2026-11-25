@@ -1,0 +1,126 @@
+/* 공통 스타일. 색은 변수로만 쓰고, 다크 테마는 변수만 바꾼다. */
+:root {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #eef0f3; --text: #16181d; --muted: #646b78;
+  --line: #d6dae1; --accent: #1f9bd1; --accent-2: #f2b705; --danger: #d64545; --ok: #2f9e58;
+  --r6: #ff7a1a; --r5: #f2c94c; --r4: #b28dff; --r3: #4aa3ff; --r2: #9acd5c; --r1: #a0a4ab;
+  --radius: 10px; --shadow: 0 2px 10px rgba(0, 0, 0, .06);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115; --panel: #181b21; --panel-2: #20242c; --text: #e8eaee; --muted: #98a0ad;
+  --line: #2c313b; --shadow: 0 2px 14px rgba(0, 0, 0, .4); color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #0f1115; --panel: #181b21; --panel-2: #20242c; --text: #e8eaee; --muted: #98a0ad;
+    --line: #2c313b; --shadow: 0 2px 14px rgba(0, 0, 0, .4); color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  line-height: 1.5;
+}
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
+.muted { color: var(--muted); font-size: .9rem; }
+.hidden { display: none !important; }
+
+/* 상단 */
+.site-header {
+  position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 1rem;
+  padding: .6rem 1.2rem; background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 800; letter-spacing: .12em; color: var(--text); text-decoration: none; }
+.brand::before { content: "■ "; color: var(--accent-2); }
+.site-nav { display: flex; gap: .25rem; flex-wrap: wrap; flex: 1; }
+.site-nav a { padding: .35rem .7rem; border-radius: 6px; color: var(--muted); text-decoration: none; }
+.site-nav a.active, .site-nav a:hover { background: var(--panel-2); color: var(--text); }
+.theme-btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 50%; width: 34px; height: 34px; cursor: pointer; }
+
+main { max-width: 1200px; margin: 0 auto; padding: 1.2rem; }
+.page-title { margin-bottom: 1rem; }
+
+/* 패널·버튼·입력 */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; box-shadow: var(--shadow); margin-bottom: 1rem; }
+.row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.grid-2 { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+.btn {
+  border: 1px solid var(--line); background: var(--panel-2); padding: .5rem .95rem; border-radius: 8px;
+  cursor: pointer; transition: transform .08s, border-color .15s;
+}
+.btn:hover { border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.btn.gold { background: var(--accent-2); border-color: var(--accent-2); color: #1a1a1a; font-weight: 700; }
+.btn.danger { color: var(--danger); }
+.btn.small { padding: .25rem .55rem; font-size: .85rem; }
+.btn.big { padding: .8rem 1.6rem; font-size: 1.1rem; }
+input[type=text], input[type=number], input[type=date], input[type=time], select, textarea {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .6rem;
+}
+textarea { width: 100%; min-height: 120px; resize: vertical; }
+label.inline { display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; }
+.tabs { display: flex; gap: .3rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.tabs button { border: 1px solid var(--line); background: var(--panel); padding: .55rem 1rem; border-radius: 8px; cursor: pointer; }
+.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+
+/* 접기 펼치기 필터 */
+details.fold { border: 1px solid var(--line); border-radius: 8px; margin-bottom: .5rem; background: var(--panel-2); }
+details.fold > summary { cursor: pointer; padding: .5rem .7rem; font-weight: 600; list-style: none; display: flex; justify-content: space-between; }
+details.fold > summary::after { content: "▾"; color: var(--muted); }
+details.fold:not([open]) > summary::after { content: "▸"; }
+details.fold .fold-body { padding: .2rem .7rem .7rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: .2rem .65rem; font-size: .85rem; cursor: pointer; background: var(--panel); user-select: none; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.off-hard { text-decoration: line-through; opacity: .55; }
+.count-badge { font-size: .8rem; color: var(--muted); font-weight: 400; }
+
+/* 오퍼레이터 카드 */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .6rem; }
+.op-card {
+  position: relative; background: var(--panel-2); border-radius: 10px; overflow: hidden; border: 1px solid var(--line);
+  cursor: pointer; text-align: center; animation: pop .35s ease both;
+}
+.op-card img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #2a2e36; }
+.op-card .name { font-size: .85rem; font-weight: 700; padding: .25rem .3rem 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.op-card .meta { font-size: .72rem; color: var(--muted); padding-bottom: .35rem; }
+.op-card .stars { position: absolute; top: 4px; left: 6px; font-size: .75rem; text-shadow: 0 1px 2px #000; }
+.op-card[data-r="6"] { border-bottom: 4px solid var(--r6); } .op-card[data-r="6"] .stars { color: var(--r6); }
+.op-card[data-r="5"] { border-bottom: 4px solid var(--r5); } .op-card[data-r="5"] .stars { color: var(--r5); }
+.op-card[data-r="4"] { border-bottom: 4px solid var(--r4); } .op-card[data-r="4"] .stars { color: var(--r4); }
+.op-card[data-r="3"] { border-bottom: 4px solid var(--r3); } .op-card[data-r="3"] .stars { color: var(--r3); }
+.op-card[data-r="2"] { border-bottom: 4px solid var(--r2); } .op-card[data-r="1"] { border-bottom: 4px solid var(--r1); }
+.op-card .tag { position: absolute; top: 4px; right: 4px; background: var(--danger); color: #fff; font-size: .65rem; padding: 0 .3rem; border-radius: 4px; }
+.op-card.big { max-width: 240px; margin: 0 auto; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 미션 */
+.mission-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
+.mission-list li { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; background: var(--panel-2); border-radius: 8px; border-left: 4px solid var(--accent-2); }
+.mission-list li.ban { border-left-color: var(--danger); }
+.mission-list li.need { border-left-color: var(--ok); }
+.mission-list li span { flex: 1; }
+.check-ok { color: var(--ok); font-weight: 700; } .check-bad { color: var(--danger); font-weight: 700; }
+
+/* 표 */
+table.data { border-collapse: collapse; width: 100%; font-size: .92rem; }
+table.data th, table.data td { border: 1px solid var(--line); padding: .4rem .5rem; text-align: center; }
+table.data th { background: var(--panel-2); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; background: #222; color: #fff; padding: .6rem 1rem; border-radius: 8px; transition: .25s; z-index: 99; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 홈 */
+.hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+.hub a { display: block; padding: 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--text); box-shadow: var(--shadow); transition: transform .15s, border-color .15s; }
+.hub a:hover { transform: translateY(-3px); border-color: var(--accent); }
+.hub b { display: block; font-size: 1.1rem; margin-bottom: .3rem; }
+.footer-note { text-align: center; color: var(--muted); font-size: .8rem; padding: 2rem 1rem; }
