@@ -332,3 +332,51 @@ test("연도별 운세: 내년·내후년 간지와 삼재", () => {
   assert.deepEqual([f26.samjae, f27.samjae, f28.samjae], ["눌삼재", "날삼재", null]);
   for (const f of [f26, f27, f28]) assert.ok(f.stars >= 1 && f.stars <= 5);
 });
+
+// ---------- 팀 나누기 ----------
+const Team = require(path.join(DOCS, "js/team-core.js"));
+
+test("명단 읽기: '이름#2'는 티어, '*3'과 같이 써도 된다", () => {
+  const e = Parse.parseText("가#1, 나*2#3, 다#5*4, 라");
+  assert.deepEqual(e, [{ name: "가", weight: 1, tier: 1 }, { name: "나", weight: 2, tier: 3 }, { name: "다", weight: 4, tier: 5 }, { name: "라", weight: 1 }]);
+  const t = Parse.parseTable([["이름", "티어", "응모"], ["A", "2", "3"], ["B", "5티어", "1"]]);
+  assert.deepEqual(t.entries, [{ name: "A", weight: 3, tier: 2 }, { name: "B", weight: 1, tier: 5 }]);
+  assert.match(t.info, /티어/);
+  assert.deepEqual(Parse.mergeEntries([{ name: "A", weight: 1, tier: 2 }, { name: "A", weight: 2 }]), [{ name: "A", weight: 3, tier: 2 }]);
+});
+
+test("팀 나누기: 인원 차이는 최대 1명, 같은 티어는 팀마다 고르게", () => {
+  const rng = seeded(31);
+  for (const teamCount of [2, 3, 4, 7, 10]) {
+    const players = [];
+    for (let t = 1; t <= 5; t++) for (let i = 0; i < 2 * teamCount + (t % 3); i++) players.push({ name: `${t}-${i}`, tier: t });
+    const teams = Team.splitTeams(players, teamCount, { rng: rng.int });
+    assert.equal(teams.length, teamCount);
+    const sizes = teams.map((x) => x.members.length);
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) <= 1, `${teamCount}팀 인원 ${sizes}`);
+    for (let t = 1; t <= 5; t++) {
+      const per = teams.map((x) => Team.tierCounts(x)[t]);
+      assert.ok(Math.max(...per) - Math.min(...per) <= 1, `${teamCount}팀 ${t}티어 ${per}`);
+    }
+    assert.equal(teams.flatMap((x) => x.members).length, players.length, "빠진 사람 없음");
+  }
+});
+
+test("팀 나누기: 균형 모드가 무작위보다 전력 차이가 작다(평균)", () => {
+  const rng = seeded(32);
+  const players = Array.from({ length: 20 }, (_, i) => ({ name: `p${i}`, tier: (i % 5) + 1 }));
+  let balanced = 0, random = 0;
+  for (let i = 0; i < 200; i++) {
+    balanced += Team.powerGap(Team.splitTeams(players, 4, { rng: rng.int }));
+    random += Team.powerGap(Team.splitTeams(players, 4, { balanced: false, rng: rng.int }));
+  }
+  assert.ok(balanced < random, `균형 ${balanced / 200} / 무작위 ${random / 200}`);
+  assert.ok(balanced / 200 <= 2);
+});
+
+test("팀 나누기: 티어 미지정도 섞이고, 팀 수·인원 검사", () => {
+  const teams = Team.splitTeams([{ name: "a" }, { name: "b", tier: 1 }, { name: "c" }], 2);
+  assert.equal(teams.flatMap((t) => t.members).length, 3);
+  assert.throws(() => Team.splitTeams([{ name: "a" }], 2));
+  assert.throws(() => Team.splitTeams([{ name: "a" }, { name: "b" }], 11));
+});

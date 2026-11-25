@@ -53,3 +53,7 @@
 .fortune-area { background: var(--panel-2); border-radius: 10px; padding: .6rem .7rem; font-size: .9rem; }
 .stars { color: #f2b705; letter-spacing: .1em; }
 .stars.big { font-size: 1.6rem; }
+.star-word { font-size: .78rem; color: var(--muted); letter-spacing: 0; margin-left: .4rem; }
+.stars.big .star-word { font-size: .95rem; }
+.flow { font-weight: 700; }
+.yn-box { margin-top: .8rem; padding: .8rem; border-radius: 10px; background: var(--panel-2); text-align: center; }

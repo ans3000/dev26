@@ -138,9 +138,55 @@ test("타로 운세: 주제와 맞는 수트는 점수를 1.5배로 본다", () 
   const cup = TD.cards.find((c) => c.id === "cups_02");
   assert.equal(T.fortuneCardScore({ card: cup, reversed: false }, "cups"), 1.5);
   assert.equal(T.fortuneCardScore({ card: cup, reversed: true }, "pentacles"), -1);
-  const allGood = T.topicFortune([cup, cup, cup].map((card) => ({ card, reversed: false })), "love");
+  const allGood = T.threeCardFortune([cup, cup, cup].map((card) => ({ card, reversed: false })), "love");
   assert.equal(allGood.stars, 5);
-  const allBad = T.topicFortune([cup, cup, cup].map((card) => ({ card, reversed: true })), "love");
+  assert.equal(allGood.word, "아주 좋아요");
+  const allBad = T.threeCardFortune([cup, cup, cup].map((card) => ({ card, reversed: true })), "love");
   assert.equal(allBad.stars, 1);
   assert.equal(allBad.headline, T.TOPICS.love.care);
+  assert.ok(allBad.advice.startsWith("고칠 것"));
+});
+
+test("타로 운세: 자리 풀이는 뽑힌 카드에서 나온다(같은 자리라도 카드가 다르면 문장이 다름)", () => {
+  const card = (id) => TD.cards.find((c) => c.id === id);
+  const cupUp = T.areaReading({ card: card("cups_02"), reversed: false }, "love");
+  const swordUp = T.areaReading({ card: card("swords_02"), reversed: false }, "love");
+  const cupDown = T.areaReading({ card: card("cups_02"), reversed: true }, "love");
+  assert.notEqual(cupUp, swordUp);
+  assert.notEqual(cupUp, cupDown);
+  const major = T.areaReading({ card: card("major_19"), reversed: false }, "money");
+  assert.ok(major.includes(card("major_19").upright.meaning), "메이저는 카드 본래 뜻을 담는다");
+  for (const area of ["total", "love", "money", "work", "health", "people"]) {
+    for (const c of TD.cards) for (const reversed of [false, true]) assert.ok(T.areaReading({ card: c, reversed }, area));
+  }
+  const d = T.dailyFortune(T.drawCards(TD.cards, 4));
+  d.areas.forEach((a) => assert.equal(a.text, T.areaReading(a.pick, a.area)));
+});
+
+test("쓰리 카드 운세: 주제 없이(전체운)도 되고, 흐름 문장은 과거→현재→미래 키워드", () => {
+  const card = (id) => TD.cards.find((c) => c.id === id);
+  const picks = [["wands_02", true], ["cups_03", false], ["major_19", false]].map(([id, reversed]) => ({ card: card(id), reversed }));
+  const f = T.threeCardFortune(picks);
+  assert.equal(f.topic.label, "전체운");
+  assert.ok(f.flow.startsWith(`${card("wands_02").reversed.keywords[0]} → ${card("cups_03").upright.keywords[0]} → ${card("major_19").upright.keywords[0]}`));
+  assert.ok(f.flow.includes("나아지는"), "미래가 현재보다 좋으면 나아지는 흐름");
+});
+
+test("오늘의 운세: 한 줄 요약과 오늘의 한마디가 나온다", () => {
+  for (let i = 0; i < 50; i++) {
+    const d = T.dailyFortune(T.drawCards(TD.cards, 4));
+    assert.ok(d.summary.startsWith("오늘은"));
+    assert.ok(d.word.length > 2);
+    d.areas.forEach((a) => assert.equal(a.word, T.STAR_WORD[a.stars]));
+  }
+});
+
+test("메이저 22장 덱으로도 모든 스프레드가 된다(켈틱 크로스 10장 포함)", () => {
+  const majors = TD.cards.filter((c) => c.arcana === "major");
+  assert.equal(majors.length, 22);
+  const picks = T.drawCards(majors, 10);
+  assert.ok(picks.every((p) => p.card.arcana === "major"));
+  assert.ok(T.dailyFortune(picks.slice(0, 4)).summary);
+  assert.ok(T.threeCardFortune(picks.slice(0, 3), "money").flow);
+  assert.ok(T.gachaFortune(picks.slice(0, 3)).verdict);
 });

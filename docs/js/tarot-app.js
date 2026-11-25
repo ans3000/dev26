@@ -5,17 +5,38 @@
   const T = TarotCore;
   const DATA = window.TAROT_DATA;
   // 운세(오늘의 운세·주제별) → 기본 스프레드 → 가챠 운세 순서로 탭을 놓는다
-  const SPREADS = [...T.FORTUNE_SPREADS, ...DATA.spreads, T.GACHA_SPREAD];
+  // 예/아니오는 원 카드와 같은 1장이라 원 카드에 합친다(원 카드 결과에 예/아니오 답을 함께 보여 줌)
+  const ONE_CARD = { ...DATA.spreads.find((sp) => sp.id === "one_card"), name_ko: "원 카드 · 예/아니오",
+    positions: [{ index: 1, name: "오늘의 메시지 · 답", description: "지금 가장 필요한 조언, 질문에 대한 예/아니오" }] };
+  const SPREADS = [...T.FORTUNE_SPREADS, ...DATA.spreads.filter((sp) => sp.id !== "yes_no").map((sp) => (sp.id === "one_card" ? ONE_CARD : sp)), T.GACHA_SPREAD];
   const SUIT_MARK = { wands: "火", cups: "水", swords: "風", pentacles: "地" };
 
   const state = {
-    spreadId: store.get("tarot-spread", "daily"),
-    topic: store.get("tarot-topic", "love"),
+    // 예전에 저장된 'yes_no'는 합쳐진 원 카드로 연다
+    spreadId: store.get("tarot-spread", "daily") === "yes_no" ? "one_card" : store.get("tarot-spread", "daily"),
+    topic: T.TOPICS[store.get("tarot-topic", "total")] ? store.get("tarot-topic", "total") : "total",
+    deckSize: store.get("tarot-deck", 78) === 22 ? 22 : 78, // 78장 전체 또는 메이저 22장
     deck: [],       // 섞인 78장 {card, reversed}
     picks: [],      // 고른 카드
     opened: new Set(),
   };
-  const spread = () => SPREADS.find((s) => s.id === state.spreadId) || SPREADS[0];
+  const THREE_POSITIONS = DATA.spreads.find((sp) => sp.id === "three_card").positions;
+
+  /**
+   * 지금 스프레드. '오늘의 운세'는 주제에 따라 모양이 바뀐다:
+   * 종합 = 4장(총운·연애·금전·일), 주제 하나 = 3장(과거·현재·미래를 그 주제로 읽음).
+   */
+  function spread() {
+    const base = SPREADS.find((s) => s.id === state.spreadId) || SPREADS[0];
+    if (base.id !== "daily" || state.topic === "total") return base;
+    return { ...base, name_ko: `오늘의 운세 · ${T.TOPICS[state.topic].label}`, card_count: 3, positions: THREE_POSITIONS };
+  }
+  /** 이 스프레드의 i번째 자리를 어떤 주제로 읽을지. null이면 카드 본래 뜻만. */
+  function areaOf(s, i) {
+    if (s.id === "daily") return state.topic === "total" ? ["total", "love", "money", "work"][i] : state.topic;
+    if (s.id === T.TOPIC_SPREAD_ID) return "total";
+    return null;
+  }
 
   // ---------- 카드 한 장 ----------
   function cardFront(pick) {
@@ -41,24 +62,24 @@
     $("#spreadTabs").replaceChildren(...SPREADS.map((s) => el("button", {
       type: "button", class: s.id === state.spreadId ? "active" : "",
       onclick() { state.spreadId = s.id; store.set("tarot-spread", s.id); reset(); },
-    }, `${s.name_ko} (${s.card_count}장)`)));
+    }, s.id === "daily" ? s.name_ko : `${s.name_ko} (${s.card_count}장)`))); // 오늘의 운세는 주제에 따라 4장/3장이라 장 수를 안 씀
   }
 
-  /** 주제별 운세일 때만 주제 칩을 보여 준다. */
+  /** 오늘의 운세에서만 주제 칩을 보여 준다. 주제를 바꾸면 장 수가 달라질 수 있어 처음부터 다시 뽑는다. */
   function renderTopics() {
     const box = $("#topicBox");
-    box.classList.toggle("hidden", state.spreadId !== "topic");
+    box.classList.toggle("hidden", state.spreadId !== "daily");
     box.replaceChildren(el("span", { class: "muted" }, "주제: "), ...Object.entries(T.TOPICS).map(([key, t]) => el("span", {
       class: `chip${state.topic === key ? " on" : ""}`,
-      onclick() { state.topic = key; store.set("tarot-topic", key); renderTopics(); renderResult(); },
-    }, t.label)));
+      onclick() { if (state.topic === key) return; state.topic = key; store.set("tarot-topic", key); reset(); },
+    }, key === "total" ? "종합 (4장)" : `${t.label} (3장)`)));
   }
 
   function renderDeck() {
     const need = spread().card_count;
     $("#spreadInfo").textContent = state.deck.length
       ? `카드 ${need}장을 골라 주세요 — ${state.picks.length}/${need}`
-      : `'카드 섞기'를 누르면 78장이 펼쳐집니다. ${spread().positions.map((p) => p.name).join(" · ")}`;
+      : `${spread().id === "one_card" ? "예/아니오가 궁금하면 질문을 마음속으로 떠올리고 " : ""}'카드 섞기'를 누르면 ${state.deckSize}장이 펼쳐집니다. ${spread().positions.map((p) => p.name).join(" · ")}`;
     const deck = $("#deck");
     deck.classList.toggle("locked", state.picks.length >= need);
     deck.replaceChildren(...state.deck.map((pick, i) => {
@@ -87,27 +108,38 @@
     const s = spread();
     const done = state.picks.length === s.card_count && state.opened.size === s.card_count;
     if (!done) { $("#result").replaceChildren(); return; }
-    const q = $("#question").value.trim();
     const blocks = [];
-    if (s.id === "yes_no") {
-      const yn = T.yesNo(state.picks[0]);
-      blocks.push(el("section", { class: "panel" }, el("h2", {}, q ? `질문: ${q}` : "예 / 아니오"),
-        el("div", { class: "big-answer" }, yn.answer), el("p", { style: "text-align:center" }, yn.text)));
+    if (s.id === "one_card") {
+      const pick = state.picks[0];
+      const r = T.reading(pick);
+      const yn = T.yesNo(pick);
+      blocks.push(el("section", { class: "panel" },
+        el("h2", {}, "오늘의 메시지"),
+        el("p", { class: "flow" }, r.meaning),
+        el("p", { class: "muted" }, `${pick.card.name_ko}${pick.reversed ? " (역방향)" : ""} · ${r.keywords.join(", ")}`),
+        el("div", { class: "yn-box" },
+          el("div", { class: "muted" }, "떠올린 질문이 있다면"),
+          el("div", { class: "big-answer" }, yn.answer),
+          el("div", {}, yn.text))));
     }
     if (s.id === "gacha") blocks.push(gachaBlock());
-    if (s.id === "daily") blocks.push(dailyBlock());
-    if (s.id === "topic") blocks.push(topicBlock());
+    if (s.id === "daily") blocks.push(state.topic === "total" ? dailyBlock() : threeCardBlock(state.topic, `오늘의 ${T.TOPICS[state.topic].label}`));
+    if (s.id === T.TOPIC_SPREAD_ID) blocks.push(threeCardBlock("total", "쓰리 카드"));
     blocks.push(el("section", { class: "panel" },
-      el("h2", {}, s.id === "gacha" ? "카드별 풀이" : q && s.id !== "yes_no" ? `질문: ${q}` : "카드별 풀이"),
+      el("h2", {}, "카드별 풀이"),
       ...state.picks.map((pick, i) => {
         const r = T.reading(pick);
+        // 운세 스프레드면 카드 뜻을 그 자리 주제(총운·연애…)로 읽은 문장을 함께 보여 준다
+        const area = areaOf(s, i);
         return el("div", { class: "reading-card" },
           el("div", { class: "pnum" }, i + 1),
           el("div", {},
             el("b", {}, `${s.positions[i].name} — ${pick.card.name_ko}${pick.reversed ? " (역방향)" : ""}`),
             el("div", { class: "muted" }, s.positions[i].description),
             el("div", { class: "kw" }, r.keywords.map((k) => el("span", {}, k))),
-            el("div", {}, r.meaning)));
+            el("div", {}, area ? el("b", {}, T.areaReading(pick, area)) : null),
+            // 메이저는 위 문장에 본래 뜻이 이미 들어가 있어 다시 쓰지 않는다
+            area && pick.card.arcana === "major" ? null : el("div", { class: area ? "muted" : "" }, area ? `카드 본래 뜻: ${r.meaning}` : r.meaning)));
       })));
     if (state.picks.length > 1) {
       const sum = T.summarize(state.picks, DATA.suits);
@@ -125,20 +157,25 @@
     return el("section", { class: "panel" },
       el("h2", {}, "오늘의 운세"),
       el("div", { class: "fortune-grid" }, d.areas.map((a) => el("div", { class: "fortune-area" },
-        el("b", {}, a.label), el("div", { class: "stars" }, starText(a.stars)),
-        el("div", { class: "muted" }, `${a.pick.card.name_ko}${a.pick.reversed ? " (역)" : ""}`),
+        el("b", {}, a.label), el("div", { class: "stars" }, starText(a.stars), el("span", { class: "star-word" }, a.word)),
+        el("div", { class: "muted" }, `${a.pick.card.name_ko}${a.pick.reversed ? " (역)" : ""} · ${a.keywords.join(", ")}`),
         el("div", {}, a.text)))),
-      el("p", {}, `오늘 가장 좋은 운: ${d.best.label} · 행운의 색: ${d.luckyColor} · 행운의 숫자: ${d.luckyNumber}`));
+      el("p", { class: "flow" }, `${d.summary} 오늘의 한마디: ${d.word}.`),
+      el("p", { class: "muted" }, `행운의 색 ${d.luckyColor} · 행운의 숫자 ${d.luckyNumber}`));
   }
 
-  function topicBlock() {
-    const f = T.topicFortune(state.picks, state.topic);
+  function threeCardBlock(topicKey, title) {
+    const f = T.threeCardFortune(state.picks, topicKey);
+    const s = spread();
     return el("section", { class: "panel" },
-      el("h2", {}, `${f.topic.label}`),
-      el("div", { class: "stars big" }, starText(f.stars)),
+      el("h2", {}, title),
+      el("div", { class: "stars big" }, starText(f.stars), el("span", { class: "star-word" }, f.word)),
       el("p", {}, el("b", {}, f.headline)),
+      el("p", { class: "flow" }, f.flow),
+      el("ul", {}, s.positions.map((pos, i) => el("li", {}, el("b", {}, `${pos.name}: `), f.lines[i]))),
       el("p", {}, f.advice),
-      el("p", { class: "muted" }, `${DATA.suits[f.topic.suit].name_ko} 카드가 나오면 이 주제와 잘 맞는 카드로 보고 점수를 더 크게 칩니다. 결과 카드는 두 배로 칩니다.`));
+      f.topic.suit && state.deckSize === 78 ? el("p", { class: "muted" }, `${DATA.suits[f.topic.suit].name_ko} 카드는 이 주제와 잘 맞는 카드로 보고 점수를 더 크게 칩니다. 미래 카드는 두 배로 칩니다.`)
+        : el("p", { class: "muted" }, "미래 카드를 가장 크게(과거 0.5 · 현재 1 · 미래 2) 쳐서 별점을 냅니다."));
   }
 
   function gachaBlock() {
@@ -164,7 +201,8 @@
   }
 
   function shuffle() {
-    state.deck = T.drawCards(DATA.cards, DATA.cards.length, { reversedOn: $("#reversedOn").checked });
+    const deck = state.deckSize === 22 ? DATA.cards.filter((c) => c.arcana === "major") : DATA.cards;
+    state.deck = T.drawCards(deck, deck.length, { reversedOn: $("#reversedOn").checked });
     state.picks = []; state.opened = new Set();
     render();
   }
@@ -186,6 +224,10 @@
   }
 
   $("#shuffleBtn").addEventListener("click", shuffle);
+  document.querySelectorAll("input[name=deckSize]").forEach((radio) => {
+    radio.checked = Number(radio.value) === state.deckSize;
+    radio.addEventListener("change", () => { state.deckSize = Number(radio.value); store.set("tarot-deck", state.deckSize); reset(); });
+  });
   $("#flipAll").addEventListener("click", () => state.picks.forEach((_, i) => setTimeout(() => openCard(i), i * 180)));
   render();
 })();

@@ -34,3 +34,18 @@
 .result-list li details ol { margin: .2rem 0; padding-left: 1.4rem; columns: 2; }
 /* 펼친 전체 순위는 바깥 결과 줄(grid) 모양을 물려받지 않게 보통 목록으로 되돌린다 */
 .result-list details li { display: list-item; border: none; padding: 0; font-size: .82rem; }
+/* 팀 나누기 */
+.entry-list.with-tier li { grid-template-columns: 2rem 1fr 48px 64px 28px; }
+.result-list li details ol li { break-inside: avoid; }
+.entry-list li select { padding: .15rem .2rem; border-radius: 6px; }
+.team-empty { padding: 3rem 1rem; text-align: center; }
+.team-grid { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .7rem; padding: .6rem; align-self: start; }
+.team-card { background: var(--panel); border: 1px solid var(--line); border-top: 6px solid var(--team); border-radius: 10px; padding: .6rem .7rem; animation: pop .3s ease both; }
+.team-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .3rem; }
+.team-head span { font-size: .78rem; color: var(--muted); }
+.team-members { list-style: none; margin: 0; padding: 0; min-height: 2rem; }
+.team-members li { display: flex; gap: .4rem; align-items: center; padding: .15rem 0; animation: pop .25s ease both; }
+.team-foot { font-size: .75rem; margin-top: .3rem; }
+.tier { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; font-size: .72rem; font-weight: 800; color: #3a3446; }
+.tier.t1 { background: #ffb5a7; } .tier.t2 { background: #ffdac1; } .tier.t3 { background: #e2f0cb; }
+.tier.t4 { background: #b5ead7; } .tier.t5 { background: #c7ceea; } .tier.none { background: var(--panel-2); color: var(--muted); }

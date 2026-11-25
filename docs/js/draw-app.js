@@ -4,7 +4,7 @@
   const { el, $, $$, store, toast, weightedPick } = Common;
   const Engines = DrawEngines;
   const SAVE_KEY = "draw-v1";
-  const ENGINE_CLASSES = { wheel: Engines.Wheel, garapon: Engines.Garapon, slot: Engines.Slot, pinball: Engines.Pinball };
+  const ENGINE_CLASSES = { wheel: Engines.Wheel, garapon: Engines.Garapon, slot: Engines.Slot, pinball: Engines.Pinball, team: Engines.TeamMaker };
 
   const saved = store.get(SAVE_KEY, {});
   const state = {
@@ -51,6 +51,9 @@
     tick,
     status: (text) => { $("#stageStatus").textContent = text; },
     requestDraw: (play) => runDraw(play) || Promise.resolve(),
+    // 팀 나누기: 명단 전체를 쓰고, 결과 리스트에 편성을 한 줄로 남긴다
+    allEntries: () => state.entries,
+    recordResult: (row) => { state.winners.push({ ...row, time: new Date().toLocaleTimeString() }); save(); renderWinners(); },
   };
 
   // ---------- 그리기 ----------
@@ -61,13 +64,22 @@
     const won = new Set(state.winners.map((w) => w.name));
     const total = state.entries.reduce((s, e) => s + e.weight, 0);
     $("#entryCount").textContent = `${state.entries.length}명 · 추첨공 ${total}개 · 남은 ${remaining().length}명`;
+    // 팀 나누기 탭에서만 티어 칸을 보여 준다
+    const showTier = Boolean(state.engine && state.engine.showsTier);
+    $("#entryList").classList.toggle("with-tier", showTier);
     const rows = state.entries.slice(0, MAX_ROWS).map((e, i) => {
       const nameInput = el("input", { type: "text", value: e.name, class: "nm", "aria-label": "이름" });
       nameInput.addEventListener("change", () => renameEntry(i, nameInput.value));
       const weightInput = el("input", { type: "number", min: "1", max: "10000", value: String(e.weight), title: "추첨공 개수", "aria-label": "추첨공 개수" });
       weightInput.addEventListener("change", () => setWeight(i, weightInput.value));
-      return el("li", { class: state.noDup && won.has(e.name) ? "won" : "" },
-        el("span", { class: "no" }, i + 1), nameInput, weightInput,
+      let tierSelect = null;
+      if (showTier) {
+        tierSelect = el("select", { title: "티어(1이 가장 강함)", "aria-label": "티어" },
+          el("option", { value: "" }, "-"), [1, 2, 3, 4, 5].map((t) => el("option", { value: t, selected: e.tier === t }, String(t))));
+        tierSelect.addEventListener("change", () => setTier(i, tierSelect.value));
+      }
+      return el("li", { class: state.noDup && won.has(e.name) && !showTier ? "won" : "" },
+        el("span", { class: "no" }, i + 1), nameInput, tierSelect, weightInput,
         el("button", { class: "del", type: "button", title: "빼기", onclick: () => removeEntry(i) }, "×"));
     });
     if (state.entries.length > MAX_ROWS) rows.push(el("li", { class: "empty" }, `… 외 ${state.entries.length - MAX_ROWS}명 (추첨에는 모두 들어갑니다)`));
@@ -93,6 +105,11 @@
     refreshAll();
   }
   function removeEntry(i) { state.entries.splice(i, 1); refreshAll(); }
+  function setTier(i, value) {
+    const { tier, ...rest } = state.entries[i];
+    state.entries[i] = value ? { ...rest, tier: Number(value) } : rest;
+    save();
+  }
 
   /** 추가 칸의 글을 명단에 넣는다. "이름*3"이 아니면 옆 칸의 추첨공 개수를 쓴다. */
   function addFromText(text) {
@@ -111,7 +128,7 @@
       el("span", { class: "nm" }, w.name),
       el("span", { class: "meta" }, `${w.method} · ${w.time}`),
       el("button", { class: "del", type: "button", title: "이 결과 지우기", onclick: () => removeResult(i) }, "×"),
-      w.order ? el("details", {}, el("summary", {}, `전체 순위 ${w.order.length}명`), el("ol", {}, w.order.map((n) => el("li", {}, n)))) : null));
+      w.order ? el("details", {}, el("summary", {}, w.method === "팀 나누기" ? "팀 편성 보기" : `전체 순위 ${w.order.length}명`), el("ol", {}, w.order.map((n) => el("li", {}, n)))) : null));
     if (!rows.length) rows.push(el("li", { class: "empty" }, "아직 결과가 없습니다."));
     $("#winnerList").replaceChildren(...rows);
   }
@@ -147,6 +164,7 @@
     state.engine.setEntries(remaining());
     setControls("idle");
     ui.status("");
+    renderEntries(); // 티어 칸이 엔진에 따라 생기거나 사라진다
   }
 
   function refreshAll() { save(); renderEntries(); renderWinners(); if (!state.busy) state.engine.setEntries(remaining()); }

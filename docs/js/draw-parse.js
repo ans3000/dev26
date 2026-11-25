@@ -9,6 +9,7 @@
   "use strict";
 
   const NAME_HEADER = /^(이름|성명|name|names|닉네임|nickname|nick|참가자|참여자|응모자|아이디|id|당첨자|사람)$/i;
+  const TIER_HEADER = /^(티어|tier|등급|랭크|rank|레벨|lv|level|실력)$/i;
   const WEIGHT_HEADER = /(추첨|응모|횟수|개수|갯수|수량|count|weight|ticket|티켓|공|기회|점수|포인트|point|entries|entry|회)/i;
   const PHONE = /^(\+?82[-\s]?)?0?1[016789][-\s.]?\d{3,4}[-\s.]?\d{4}$|^\d{2,3}-\d{3,4}-\d{4}$/;
   const MAX_WEIGHT = 10000;
@@ -20,8 +21,17 @@
   // ---------- 글 ----------
   function parseText(text) {
     return clean(text).split(/[\n\r,\t;/]+/).map(clean).filter(Boolean).map((token) => {
-      const m = token.match(/^(.+?)\s*[*×]\s*(\d{1,5})$/);
-      return m ? { name: clean(m[1]), weight: Math.max(1, Number(m[2])) } : { name: token, weight: 1 };
+      let name = token;
+      let weight = 1;
+      let tier = null;
+      // 뒤에 붙은 '*3'(추첨공)과 '#2'(팀 나누기 티어)를 순서와 상관없이 떼어 낸다
+      for (let i = 0; i < 2; i++) {
+        const w = name.match(/^(.+?)\s*[*×]\s*(\d{1,5})$/);
+        if (w) { name = clean(w[1]); weight = Math.max(1, Number(w[2])); continue; }
+        const t = name.match(/^(.+?)\s*#\s*([1-5])$/);
+        if (t) { name = clean(t[1]); tier = Number(t[2]); }
+      }
+      return tier ? { name, weight, tier } : { name, weight };
     });
   }
 
@@ -75,18 +85,22 @@
       start = 0;
     }
     const body = rows.slice(start).filter((r) => r[nameCol]);
-    const weightCol = findWeightColumn(body, headers, nameCol);
-    const entries = body.map((r) => ({
-      name: r[nameCol],
-      weight: weightCol >= 0 && isCount(r[weightCol]) ? Math.max(0, Number(r[weightCol])) : 1,
-    })).filter((e) => e.weight > 0 && !isPhone(e.name));
+    // 티어 열은 추첨공 열 후보에서 빼야 숫자 열이 헷갈리지 않는다
+    const tierCol = headers ? headers.findIndex((c) => TIER_HEADER.test(c)) : -1;
+    const weightCol = findWeightColumn(body, headers, nameCol, tierCol);
+    const entries = body.map((r) => {
+      const entry = { name: r[nameCol], weight: weightCol >= 0 && isCount(r[weightCol]) ? Math.max(0, Number(r[weightCol])) : 1 };
+      const tier = tierCol >= 0 ? Number(String(r[tierCol]).replace(/[^0-9]/g, "")) : 0;
+      if (tier >= 1 && tier <= 5) entry.tier = tier;
+      return entry;
+    }).filter((e) => e.weight > 0 && !isPhone(e.name));
     const nameLabel = headers ? `'${headers[nameCol]}' 열` : `${nameCol + 1}번째 열`;
     const weightLabel = weightCol < 0 ? "추첨공 열 없음(모두 1개)" : `추첨공: ${headers && headers[weightCol] ? `'${headers[weightCol]}'` : `${weightCol + 1}번째`} 열`;
-    return { entries, info: `이름: ${nameLabel} · ${weightLabel}` };
+    return { entries, info: `이름: ${nameLabel} · ${weightLabel}${tierCol >= 0 ? ` · 티어: '${headers[tierCol]}' 열` : ""}` };
   }
 
   /** 추첨공 열: 머리글이 '횟수/응모/count…' 인 숫자 열 → 없으면 이름 바로 오른쪽(다음 왼쪽) 숫자 열. 전화번호 열은 뺀다. */
-  function findWeightColumn(body, headers, nameCol) {
+  function findWeightColumn(body, headers, nameCol, tierCol = -1) {
     if (!body.length) return -1;
     const width = Math.max(...body.map((r) => r.length));
     const numericCol = (c) => {
@@ -95,11 +109,11 @@
     };
     if (headers) {
       for (let c = 0; c < width; c++) {
-        if (c !== nameCol && headers[c] && WEIGHT_HEADER.test(headers[c]) && !/전화|연락|phone|tel|번호/i.test(headers[c]) && numericCol(c)) return c;
+        if (c !== nameCol && c !== tierCol && headers[c] && WEIGHT_HEADER.test(headers[c]) && !/전화|연락|phone|tel|번호/i.test(headers[c]) && numericCol(c)) return c;
       }
     }
     for (const c of [nameCol + 1, nameCol - 1]) {
-      if (c >= 0 && c < width && numericCol(c) && !(headers && /전화|연락|phone|tel|번호|순번|no\.?$|^#$/i.test(headers[c] || ""))) return c;
+      if (c !== tierCol && c >= 0 && c < width && numericCol(c) && !(headers && /전화|연락|phone|tel|번호|순번|no\.?$|^#$/i.test(headers[c] || ""))) return c;
     }
     return -1;
   }
@@ -196,8 +210,12 @@
   /** 같은 이름은 추첨공을 합친다. */
   function mergeEntries(entries) {
     const map = new Map();
-    for (const e of entries) map.set(e.name, (map.get(e.name) || 0) + e.weight);
-    return [...map.entries()].map(([name, weight]) => ({ name, weight }));
+    for (const e of entries) {
+      const prev = map.get(e.name);
+      const tier = e.tier ?? prev?.tier ?? null;
+      map.set(e.name, { name: e.name, weight: (prev?.weight || 0) + e.weight, ...(tier ? { tier } : {}) });
+    }
+    return [...map.values()];
   }
 
   const api = { parseText, parseCsv, parseTable, parseXlsx, parseFile, mergeEntries, isPhone, decodeText };
