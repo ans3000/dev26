@@ -27,10 +27,10 @@ test("순위 규칙: 앞에서 n번째 / 뒤에서 n번째", () => {
   assert.equal(rankWinner(arrivals, 3, "front", 99), "C", "n이 인원보다 크면 마지막 자리로");
 });
 
-test("맵은 9개(계단 폭포·십자 폭풍 제외)", () => {
+test("맵은 8개(계단 폭포·십자 폭풍·풍차 지옥 제외)", () => {
   const keys = Object.keys(global.PinballMaps.MAPS);
-  assert.equal(keys.length, 9);
-  assert.ok(!keys.includes("stairs") && !keys.includes("crosswind"));
+  assert.equal(keys.length, 8);
+  assert.ok(!["stairs", "crosswind", "windmill"].some((k) => keys.includes(k)));
 });
 
 test("끝까지 진행: 1등이 정해져도 전원 도착 후 전체 순위를 돌려준다", async () => {

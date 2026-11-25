@@ -89,6 +89,7 @@
     ["ark.html", "랜덤 편성"],
     ["gacha.html", "헤드헌팅"],
     ["saju.html", "사주"],
+    ["tarot.html", "타로"],
     ["draw.html", "추첨"],
   ];
 

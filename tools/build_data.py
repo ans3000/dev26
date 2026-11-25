@@ -1,7 +1,7 @@
 """원본 JSON과 이미지를 docs/ 아래 정적 파일로 바꾼다.
 
 file:// 로 열어도 동작하도록 fetch 대신 <script>로 읽는 data/*.js 를 만든다.
-사용법: python tools/build_data.py <operators 폴더> <saju-data 폴더>
+사용법: python tools/build_data.py <operators 폴더> <saju-data 폴더> [<tarot_data 폴더>]
 """
 import json
 import shutil
@@ -76,6 +76,7 @@ def build_saju(src: Path):
         "gyeokgukMeaning": extra["gyeokguk"]["meaning"],
         "sinsalRules": load("saju_relations_sinsal.json")["sinsal"],
         "relationText": interp["relations"],
+        "vtuber": load("vtuber_rp_saju.json"),
         "samjaeTable": extra["samjae"]["table"],
         "disclaimer": interp["meta"]["disclaimer"],
         # 궁합 규칙·점수·문구. 숫자를 바꾸면 사이트 궁합 점수도 바뀐다(tools/data/gunghap-data.json)
@@ -91,8 +92,21 @@ def write_js(file_name, global_name, value):
     (out / file_name).write_text(f"window.{global_name}={body};\n", encoding="utf-8")
 
 
+def build_tarot(src: Path):
+    def load(name):
+        return json.loads((src / "json" / name).read_text(encoding="utf-8"))
+
+    cards = load("tarot_cards.json")
+    for card in cards:
+        card.pop("image", None)  # 이미지 경로는 자리만 잡힌 값이라 쓰지 않는다(카드 앞면은 CSS로 그림)
+    write_js("tarot.js", "TAROT_DATA", {"cards": cards, "suits": load("suits.json"), "spreads": load("spreads.json")})
+    return len(cards)
+
+
 if __name__ == "__main__":
     ops_dir, saju_dir = Path(sys.argv[1]), Path(sys.argv[2])
     print("operators:", build_operators(ops_dir))
     build_saju(saju_dir)
     print("saju: ok")
+    if len(sys.argv) > 3:
+        print("tarot:", build_tarot(Path(sys.argv[3])))

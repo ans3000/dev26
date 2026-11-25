@@ -231,6 +231,9 @@
       el("p", { class: "muted" }, D.disclaimer));
   }
 
+  // 버튜버 화면(vtuber-app.js)이 같은 표·칸 모양을 쓰도록 꺼내 둔다
+  window.SajuView = { section, wongukTable, elementsBars: (counts) => elements({ counts }), readSavedMe: () => store.get(SAVE_KEY, null), analyze };
+
   // ---------- 궁합 ----------
   function renderCompat(me, partner) {
     const names = { a: me.input.name || "나", b: partner.input.name || "상대" };
@@ -262,14 +265,17 @@
   }
 
   // ---------- 시작 ----------
-  let mode = location.hash === "#compat" ? "compat" : "saju";
+  const MODES = ["saju", "compat", "vtuber"];
+  let mode = MODES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "saju";
   function setMode(next) {
     mode = next;
+    $("#sajuForm").classList.toggle("hidden", mode === "vtuber");
+    $("#vtForm").classList.toggle("hidden", mode !== "vtuber");
     document.querySelectorAll("#sajuTabs button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     $("#partnerBox").classList.toggle("hidden", mode !== "compat");
     $("#formTitle").textContent = mode === "compat" ? "내 출생 정보" : "출생 정보";
     $("#submitBtn").textContent = mode === "compat" ? "궁합 보기" : "사주 보기";
-    history.replaceState(null, "", mode === "compat" ? "#compat" : "#");
+    history.replaceState(null, "", mode === "saju" ? "#" : `#${mode}`);
   }
 
   fillCities("");

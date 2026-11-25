@@ -17,13 +17,20 @@
     <div class="grid-2">
       <aside>
         <section class="panel">
-          <h2>참가자 명단</h2>
-          <textarea id="nameInput" placeholder="이름을 줄바꿈 · 쉼표 · 슬래시로 구분해 넣으세요.&#10;예) 아미야, 켈시, 로도스&#10;추첨공 여러 개: 홍길동*3"></textarea>
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">참가자 명단</h2>
+            <span class="count-badge" id="entryCount"></span>
+          </div>
+          <div class="row add-row">
+            <input type="text" id="addName" placeholder="이름 입력 후 Enter · 여러 명 붙여 넣기 가능" aria-label="참가자 추가">
+            <input type="number" id="addWeight" min="1" max="10000" value="1" title="추첨공 개수" aria-label="추첨공 개수">
+            <button class="btn small primary" type="button" id="addBtn">추가</button>
+          </div>
+          <ul class="entry-list" id="entryList"></ul>
           <div class="row" style="margin-top:.5rem">
             <label class="btn small" for="fileInput">파일 올리기 (txt · csv · xlsx)</label>
             <input type="file" id="fileInput" accept=".txt,.csv,.tsv,.xlsx,.xlsm,.xls" class="hidden">
-            <button class="btn small primary" type="button" id="applyText">명단 반영</button>
-            <button class="btn small danger" type="button" id="clearNames">비우기</button>
+            <button class="btn small danger" type="button" id="clearNames">전부 지우기</button>
           </div>
           <p class="muted" id="parseInfo"></p>
           <div class="row">
@@ -31,28 +38,26 @@
             <label class="inline"><input type="checkbox" id="sound"> 효과음</label>
           </div>
           <details class="fold" style="margin-top:.6rem">
-            <summary>파일은 이렇게 읽어요</summary>
+            <summary>파일·붙여 넣기는 이렇게 읽어요</summary>
             <div class="fold-body muted file-help">
-              <p><b>txt</b> · 붙여 넣기: 줄바꿈, 쉼표(,), 탭, 세미콜론(;), 슬래시(/)로 이름을 나눕니다. <code>홍길동*3</code>처럼 쓰면 추첨공 3개.</p>
+              <p><b>붙여 넣기 · txt</b>: 줄바꿈, 쉼표(,), 탭, 세미콜론(;), 슬래시(/)로 이름을 나눕니다. <code>홍길동*3</code>처럼 쓰면 추첨공 3개.</p>
               <p><b>csv · 엑셀(xlsx)</b>: 첫 번째 시트에서 머리글이 <code>이름 · 성명 · name · 닉네임 · 참가자 · 아이디</code>인 열을 이름으로 씁니다. 머리글이 없으면 글자가 가장 많은 열을 이름으로 봅니다.</p>
               <p>추첨공(가중치): 머리글에 <code>추첨 · 응모 · 횟수 · 개수 · 공 · 티켓 · count</code>가 들어간 숫자 열, 없으면 이름 바로 오른쪽(또는 왼쪽)의 숫자 열. 비어 있으면 모두 1개.</p>
-              <p>전화번호처럼 생긴 값과 <code>전화 · 연락처 · 번호</code> 열은 쓰지 않습니다. 같은 이름은 추첨공을 합칩니다. 옛 .xls는 .xlsx나 .csv로 저장해 올려 주세요.</p>
+              <p>전화번호처럼 생긴 값과 <code>전화 · 연락처 · 번호</code> 열은 쓰지 않습니다. 같은 이름은 추첨공을 합칩니다. 파일을 올리면 지금 명단에 더해집니다. 옛 .xls는 .xlsx나 .csv로 저장해 올려 주세요.</p>
             </div>
-          </details>
-          <details class="fold" open>
-            <summary>명단 <span class="count-badge" id="entryCount"></span></summary>
-            <div class="fold-body"><ol class="entry-list" id="entryList"></ol></div>
           </details>
         </section>
         <section class="panel">
           <div class="row" style="justify-content:space-between">
-            <h2 style="margin:0">당첨자</h2>
+            <h2 style="margin:0">결과 <span class="count-badge" id="resultCount"></span></h2>
             <div class="row">
               <button class="btn small" type="button" id="copyWinners">복사</button>
+              <button class="btn small" type="button" id="csvWinners">CSV 저장</button>
               <button class="btn small danger" type="button" id="resetWinners">초기화</button>
             </div>
           </div>
-          <ol class="winner-list" id="winnerList"></ol>
+          <p class="muted" style="margin:.3rem 0">×를 누르면 그 결과를 지우고, 그 사람은 다시 추첨 대상이 됩니다.</p>
+          <ul class="entry-list result-list" id="winnerList"></ul>
         </section>
       </aside>
 

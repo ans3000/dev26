@@ -11,12 +11,12 @@
 ## 구조
 ```
 docs/
-  index.html ark.html gacha.html saju.html draw.html
+  index.html ark.html gacha.html saju.html tarot.html draw.html
   css/       style.css(공통) + 페이지별
   js/        common.js(난수·DOM·저장)
              *-core.js  순수 로직(node로 테스트)   *-app.js  화면
-             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 9개) draw-parse.js(txt/csv/xlsx)
-  data/      operators.js, saju.js  ← tools/build_data.py 가 만든다
+             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 8개) draw-parse.js(txt/csv/xlsx)
+  data/      operators.js, saju.js, tarot.js  ← tools/build_data.py 가 만든다
   images/ops/ 오퍼레이터 아이콘
 tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성), data/gunghap-data.json(궁합 규칙·점수·문구)
 tests/       node:test (node --test tests/*.test.js)
@@ -24,7 +24,7 @@ tests/       node:test (node --test tests/*.test.js)
 
 ## 데이터 다시 만들기
 ```
-python tools/build_data.py <arknights_operators 폴더> <saju-data 폴더>
+python tools/build_data.py <arknights_operators 폴더> <saju-data 폴더> <tarot_data 폴더>
 ```
 한정 오퍼레이터 목록은 `build_data.py`의 `LIMITED_SERIES`에서 고친다(새 한정이 나오면 추가).
 

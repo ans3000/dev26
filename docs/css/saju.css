@@ -34,3 +34,6 @@
 .compat-part { border-left: 4px solid var(--line); padding: .3rem .7rem; margin: .5rem 0; }
 .compat-part.plus { border-left-color: var(--ok); } .compat-part.minus { border-left-color: var(--danger); }
 .compat-part .pt { float: right; font-weight: 800; }
+.vt-summary { font-size: 1.05rem; font-weight: 700; margin-top: 0; }
+.vt-flags { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .85rem; }
+.vt-birth.dim { opacity: .4; }

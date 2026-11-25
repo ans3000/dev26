@@ -64,19 +64,6 @@
         return m;
       },
     },
-    windmill: {
-      label: "풍차 지옥",
-      build() {
-        const m = createMap(3100);
-        let row = 0;
-        for (let y = 330; y < 2700; y += 170, row++) {
-          for (let x = 130 + (row % 2) * 110; x < W - 60; x += 220) spinner(m, x, y, 70 + (row % 3) * 10, (row % 2 ? -1 : 1) * (2 + (row % 3)));
-          for (let x = 75 + (row % 2) * 110; x < W - 40; x += 220) peg(m, x, y + 85, 8);
-        }
-        return m;
-      },
-    },
-    // ---------- 복잡한 맵 ----------
     maze: {
       label: "지그재그 미로",
       build() {

@@ -8,8 +8,7 @@
 
   const saved = store.get(SAVE_KEY, {});
   const state = {
-    text: saved.text ?? "아미야\n켈시\n엑시아\n텍사스\n스카디\n첸\n이프리트\n사리아",
-    entries: saved.entries || [],
+    entries: saved.entries || DrawParse.parseText("아미야, 켈시, 엑시아, 텍사스, 스카디, 첸, 이프리트, 사리아"),
     winners: saved.winners || [],
     noDup: saved.noDup ?? true,
     sound: saved.sound ?? false,
@@ -18,7 +17,7 @@
     busy: false,
   };
   const save = () => store.set(SAVE_KEY, {
-    text: state.text, entries: state.entries, winners: state.winners, noDup: state.noDup, sound: state.sound, engineKey: state.engineKey,
+    entries: state.entries, winners: state.winners, noDup: state.noDup, sound: state.sound, engineKey: state.engineKey,
   });
 
   /** 아직 추첨 대상인 사람. 중복 방지가 켜져 있으면 당첨자를 뺀다. */
@@ -55,17 +54,87 @@
   };
 
   // ---------- 그리기 ----------
+  const MAX_ROWS = 1000; // 줄마다 입력칸이 있어 너무 많으면 화면이 느려진다
+
+  /** 명단 = 하나의 목록. 줄마다 이름·추첨공을 바로 고치고 ×로 뺀다. */
   function renderEntries() {
     const won = new Set(state.winners.map((w) => w.name));
     const total = state.entries.reduce((s, e) => s + e.weight, 0);
-    $("#entryCount").textContent = `${state.entries.length}명 · 추첨공 ${total}개 · 남은 인원 ${remaining().length}명`;
-    $("#entryList").replaceChildren(...state.entries.slice(0, 2000).map((e) => el("li", { class: state.noDup && won.has(e.name) ? "won" : "" },
-      e.name, e.weight > 1 ? el("span", { class: "w" }, `×${e.weight}`) : null)));
+    $("#entryCount").textContent = `${state.entries.length}명 · 추첨공 ${total}개 · 남은 ${remaining().length}명`;
+    const rows = state.entries.slice(0, MAX_ROWS).map((e, i) => {
+      const nameInput = el("input", { type: "text", value: e.name, class: "nm", "aria-label": "이름" });
+      nameInput.addEventListener("change", () => renameEntry(i, nameInput.value));
+      const weightInput = el("input", { type: "number", min: "1", max: "10000", value: String(e.weight), title: "추첨공 개수", "aria-label": "추첨공 개수" });
+      weightInput.addEventListener("change", () => setWeight(i, weightInput.value));
+      return el("li", { class: state.noDup && won.has(e.name) ? "won" : "" },
+        el("span", { class: "no" }, i + 1), nameInput, weightInput,
+        el("button", { class: "del", type: "button", title: "빼기", onclick: () => removeEntry(i) }, "×"));
+    });
+    if (state.entries.length > MAX_ROWS) rows.push(el("li", { class: "empty" }, `… 외 ${state.entries.length - MAX_ROWS}명 (추첨에는 모두 들어갑니다)`));
+    if (!rows.length) rows.push(el("li", { class: "empty" }, "명단이 비었습니다. 위 칸에 이름을 넣거나 파일을 올리세요."));
+    $("#entryList").replaceChildren(...rows);
   }
 
-  function renderWinners() {
-    $("#winnerList").replaceChildren(...state.winners.map((w) => el("li", {}, w.name, el("small", {}, `${w.method} · ${w.time}`))));
+  // ---------- 명단 편집 ----------
+  function addEntries(entries, info) {
+    state.entries = DrawParse.mergeEntries([...state.entries, ...entries.filter((e) => e.name)]);
+    $("#parseInfo").textContent = info ? `${info} → ${entries.length}명 추가` : "";
+    refreshAll();
   }
+  function renameEntry(i, name) {
+    const clean = name.trim();
+    if (!clean) { removeEntry(i); return; }
+    state.entries[i] = { ...state.entries[i], name: clean };
+    state.entries = DrawParse.mergeEntries(state.entries); // 같은 이름이 되면 추첨공을 합친다
+    refreshAll();
+  }
+  function setWeight(i, value) {
+    state.entries[i] = { ...state.entries[i], weight: Math.max(1, Math.min(10000, Math.floor(Number(value) || 1))) };
+    refreshAll();
+  }
+  function removeEntry(i) { state.entries.splice(i, 1); refreshAll(); }
+
+  /** 추가 칸의 글을 명단에 넣는다. "이름*3"이 아니면 옆 칸의 추첨공 개수를 쓴다. */
+  function addFromText(text) {
+    const weight = Math.max(1, Math.floor(Number($("#addWeight").value) || 1));
+    const entries = DrawParse.parseText(text).map((e) => (e.weight > 1 ? e : { ...e, weight }));
+    if (!entries.length) return;
+    addEntries(entries, entries.length > 1 ? "붙여 넣은 글" : "");
+    $("#addName").value = "";
+  }
+
+  /** 결과 리스트: 순번 · 이름 · 방식/시간 · ×. 핀볼 '끝까지 진행'이면 전체 순위를 펼쳐 볼 수 있다. */
+  function renderWinners() {
+    $("#resultCount").textContent = state.winners.length ? `${state.winners.length}건` : "";
+    const rows = state.winners.map((w, i) => el("li", {},
+      el("span", { class: "no" }, i + 1),
+      el("span", { class: "nm" }, w.name),
+      el("span", { class: "meta" }, `${w.method} · ${w.time}`),
+      el("button", { class: "del", type: "button", title: "이 결과 지우기", onclick: () => removeResult(i) }, "×"),
+      w.order ? el("details", {}, el("summary", {}, `전체 순위 ${w.order.length}명`), el("ol", {}, w.order.map((n) => el("li", {}, n)))) : null));
+    if (!rows.length) rows.push(el("li", { class: "empty" }, "아직 결과가 없습니다."));
+    $("#winnerList").replaceChildren(...rows);
+  }
+
+  function removeResult(i) {
+    if (state.busy) return;
+    state.winners.splice(i, 1);
+    refreshAll();
+  }
+
+  /** 엑셀에서 바로 열리게 BOM을 붙인 CSV로 내려받는다. */
+  function downloadCsv() {
+    if (!state.winners.length) { toast("결과가 없습니다"); return; }
+    const quote = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [["순번", "이름", "방식", "시간", "전체 순위"].map(quote).join(",")]
+      .concat(state.winners.map((w, i) => [i + 1, w.name, w.method, w.time, (w.order || []).join(" > ")].map(quote).join(",")));
+    const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const link = el("a", { href: URL.createObjectURL(blob), download: `추첨결과_${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(link);
+    link.click();
+    setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 0);
+  }
+
 
   const METHOD_LABEL = { wheel: "룰렛", garapon: "가라폰", slot: "슬롯머신", pinball: "핀볼" };
 
@@ -90,14 +159,14 @@
   async function runDraw(play) {
     if (state.busy) return;
     const pool = remaining();
-    if (!pool.length) { toast(state.entries.length ? "남은 참가자가 없습니다. 당첨자를 초기화하세요" : "명단을 먼저 넣어 주세요"); return; }
+    if (!pool.length) { toast(state.entries.length ? "남은 참가자가 없습니다. 결과를 초기화하세요" : "명단을 먼저 넣어 주세요"); return; }
     state.busy = true;
     setControls("running");
     const preset = state.engineKey === "pinball" ? null : weightedPick(pool, (e) => e.weight);
     try {
       const result = await play(preset);
       const { name, order } = typeof result === "string" ? { name: result, order: null } : result;
-      state.winners.push({ name, method: METHOD_LABEL[state.engineKey], time: new Date().toLocaleTimeString() });
+      state.winners.push({ name, method: METHOD_LABEL[state.engineKey], time: new Date().toLocaleTimeString(), order: order || null });
       save();
       renderWinners();
       renderEntries();
@@ -127,7 +196,7 @@
     start.disabled = mode === "running";
     const running = mode !== "idle";
     $$("#engineTabs button").forEach((b) => { b.disabled = running; });
-    $("#applyText").disabled = running;
+    $("#addBtn").disabled = running;
     $("#fileInput").disabled = running;
   }
 
@@ -167,42 +236,43 @@
     draw();
   }
 
-  // ---------- 명단 입력 ----------
-  function setEntries(entries, info) {
-    state.entries = DrawParse.mergeEntries(entries.filter((e) => e.name));
-    $("#parseInfo").textContent = info ? `${info} → ${state.entries.length}명` : "";
-    refreshAll();
-  }
-
+  // ---------- 파일 ----------
   async function onFile(file) {
     try {
       const buffer = await file.arrayBuffer();
       const { entries, info } = await DrawParse.parseFile(file.name, buffer);
       if (!entries.length) { toast("파일에서 이름을 찾지 못했습니다"); return; }
-      state.text = entries.map((e) => (e.weight > 1 ? `${e.name}*${e.weight}` : e.name)).join("\n");
-      $("#nameInput").value = state.text;
-      setEntries(entries, `${file.name}: ${info}`);
+      addEntries(entries, `${file.name}: ${info}`);
     } catch (err) {
       toast(err.message || "파일을 읽지 못했습니다");
     }
   }
 
   function bindEvents() {
-    $("#nameInput").value = state.text;
     $("#noDup").checked = state.noDup;
     $("#sound").checked = state.sound;
-    $("#applyText").addEventListener("click", () => {
-      state.text = $("#nameInput").value;
-      setEntries(DrawParse.parseText(state.text), "붙여 넣은 글");
+    $("#addBtn").addEventListener("click", () => addFromText($("#addName").value));
+    $("#addName").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); addFromText($("#addName").value); } });
+    // 여러 줄을 붙여 넣으면(한 줄 입력칸은 줄바꿈을 지워 버려서) 바로 나눠서 넣는다
+    $("#addName").addEventListener("paste", (e) => {
+      const text = e.clipboardData.getData("text");
+      if (/[\n\r\t]/.test(text)) { e.preventDefault(); addFromText(text); }
     });
-    $("#clearNames").addEventListener("click", () => { state.text = ""; $("#nameInput").value = ""; setEntries([], ""); });
+    $("#clearNames").addEventListener("click", () => {
+      if (state.entries.length && !confirm("명단을 전부 지울까요?")) return;
+      state.entries = []; $("#parseInfo").textContent = ""; refreshAll();
+    });
     $("#fileInput").addEventListener("change", (e) => { if (e.target.files[0]) onFile(e.target.files[0]); e.target.value = ""; });
     $("#noDup").addEventListener("change", (e) => { state.noDup = e.target.checked; refreshAll(); });
     $("#sound").addEventListener("change", (e) => { state.sound = e.target.checked; save(); });
-    $("#resetWinners").addEventListener("click", () => { if (!state.busy) { state.winners = []; refreshAll(); } });
+    $("#resetWinners").addEventListener("click", () => {
+      if (state.busy || !state.winners.length || !confirm("결과를 모두 지울까요? 모든 사람이 다시 추첨 대상이 됩니다.")) return;
+      state.winners = []; refreshAll();
+    });
+    $("#csvWinners").addEventListener("click", downloadCsv);
     $("#copyWinners").addEventListener("click", async () => {
       const text = state.winners.map((w, i) => `${i + 1}. ${w.name}`).join("\n");
-      try { await navigator.clipboard.writeText(text); toast("당첨자 목록을 복사했습니다"); } catch { toast("복사하지 못했습니다"); }
+      try { await navigator.clipboard.writeText(text); toast("결과 목록을 복사했습니다"); } catch { toast("복사하지 못했습니다"); }
     });
     $$("#engineTabs button").forEach((b) => b.addEventListener("click", () => {
       if (state.busy) return;
@@ -215,7 +285,6 @@
   }
 
   bindEvents();
-  if (!state.entries.length) state.entries = DrawParse.mergeEntries(DrawParse.parseText(state.text));
   mountEngine();
   refreshAll();
 })();

@@ -118,7 +118,7 @@
       fullBox.addEventListener("change", () => { this.fullRace = fullBox.checked; this.saveSettings(); });
       this.optionInputs = [mapSelect, fromSelect, nInput, fullBox];
       return [mapSelect, fromSelect, nInput, el("span", {}, "번째 당첨"), quick("1등", "front", 1), quick("꼴찌", "back", 1),
-        el("label", { class: "inline", title: "당첨자가 정해져도 모두 들어올 때까지 진행하고 전체 순위를 보여 줍니다" }, fullBox, " 끝까지 진행(순서 정하기)")];
+        el("label", { class: "inline", title: "당첨자가 정해져도 모두 들어올 때까지 진행하고 전체 순위를 보여 줍니다" }, fullBox, " 끝까지 진행")];
     }
 
     setEntries(entries) {
