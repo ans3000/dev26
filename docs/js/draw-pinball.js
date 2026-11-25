@@ -85,10 +85,10 @@
       this.mapKey = MAPS[saved.mapKey] ? saved.mapKey : "maze";
       this.rankFrom = saved.rankFrom === "back" ? "back" : "front";
       this.rankN = Math.max(1, Number(saved.rankN) || 1);
+      this.fullRace = Boolean(saved.fullRace); // 당첨자가 정해져도 전원 도착까지 계속(순서 정하기)
       this.entries = [];
       this.marbles = [];
       this.running = false;
-      this.speed = 1;
       this.camY = 0;
       this.time = 0;
       this.help = "참가자마다 구슬이 떨어집니다(추첨공 수만큼, 최대 300개). 정한 순위(앞에서/뒤에서 n번째)로 들어온 사람이 당첨. 파란 막대는 회전·이동, 점선 문은 열렸다 닫히고, 보라 구멍은 블랙홀(위로 순간이동), 초록 원은 가속판입니다.";
@@ -98,7 +98,7 @@
       this.raf = requestAnimationFrame(this.loop);
     }
 
-    saveSettings() { store.set("pinball-settings", { mapKey: this.mapKey, rankFrom: this.rankFrom, rankN: this.rankN }); }
+    saveSettings() { store.set("pinball-settings", { mapKey: this.mapKey, rankFrom: this.rankFrom, rankN: this.rankN, fullRace: this.fullRace }); }
 
     options() {
       const mapSelect = el("select", { "aria-label": "핀볼 맵" },
@@ -114,8 +114,11 @@
         class: "btn small", type: "button",
         onclick: () => { this.rankFrom = from; this.rankN = n; fromSelect.value = from; nInput.value = n; this.saveSettings(); },
       }, label);
-      this.optionInputs = [mapSelect, fromSelect, nInput];
-      return [mapSelect, fromSelect, nInput, el("span", {}, "번째 당첨"), quick("1등", "front", 1), quick("꼴찌", "back", 1)];
+      const fullBox = el("input", { type: "checkbox", checked: this.fullRace });
+      fullBox.addEventListener("change", () => { this.fullRace = fullBox.checked; this.saveSettings(); });
+      this.optionInputs = [mapSelect, fromSelect, nInput, fullBox];
+      return [mapSelect, fromSelect, nInput, el("span", {}, "번째 당첨"), quick("1등", "front", 1), quick("꼴찌", "back", 1),
+        el("label", { class: "inline", title: "당첨자가 정해져도 모두 들어올 때까지 진행하고 전체 순위를 보여 줍니다" }, fullBox, " 끝까지 진행(순서 정하기)")];
     }
 
     setEntries(entries) {
@@ -157,13 +160,10 @@
     start() {
       this.running = true;
       this.gateClosed = false;
-      this.speed = 1;
       this.time = 0;
       (this.optionInputs || []).forEach((input) => { input.disabled = true; });
       return new Promise((resolve) => { this.resolve = resolve; });
     }
-
-    skip() { this.speed = 14; }
 
     // ---------- 한 걸음 ----------
     step() {
@@ -257,20 +257,25 @@
       return [...this.arrivals, ...racing];
     }
 
+    /** 규칙상 당첨자를 정한다. 끝까지 진행 모드면 전원이 들어올 때(또는 시간 초과)까지 경주를 이어 간다. */
     checkResult() {
       const total = this.nameCount();
-      let winner = rankWinner(this.arrivals, total, this.rankFrom, this.rankN);
-      if (!winner && this.time > TIME_LIMIT) {
-        const order = this.standings();
-        const place = Math.max(1, Math.min(total, this.rankFrom === "front" ? this.rankN : total - this.rankN + 1));
-        winner = order[place - 1];
+      const timeout = this.time > TIME_LIMIT;
+      if (!this.winnerName) {
+        let winner = rankWinner(this.arrivals, total, this.rankFrom, this.rankN);
+        if (!winner && timeout) {
+          const place = Math.max(1, Math.min(total, this.rankFrom === "front" ? this.rankN : total - this.rankN + 1));
+          winner = this.standings()[place - 1];
+        }
+        if (winner) { this.winnerName = winner; if (this.fullRace) this.ui.status(`당첨 확정: ${winner} · 나머지 순위 진행 중`); }
       }
-      if (winner) {
+      const raceOver = !this.fullRace || this.arrivals.length >= total || timeout;
+      if (this.winnerName && raceOver) {
         this.running = false;
-        this.winnerName = winner;
         (this.optionInputs || []).forEach((input) => { input.disabled = false; });
+        const result = { name: this.winnerName, order: this.fullRace ? this.standings() : null };
         const resolve = this.resolve;
-        setTimeout(() => resolve(winner), this.speed > 1 ? 200 : 1200);
+        setTimeout(() => resolve(result), 1200);
       }
     }
 
@@ -394,9 +399,9 @@
       const dt = Math.min(0.05, (now - this.prev) / 1000);
       this.prev = now;
       if (this.running) {
-        const steps = Math.round((dt / STEP) * this.speed);
+        const steps = Math.round(dt / STEP);
         for (let i = 0; i < steps && this.running; i++) this.step();
-        this.ui.status(`${Math.floor(this.time)}초 · 도착 ${this.arrivals.length}/${this.nameCount()}명`);
+        this.ui.status(`${Math.floor(this.time)}초 · 도착 ${this.arrivals.length}/${this.nameCount()}명${this.winnerName ? ` · 당첨 ${this.winnerName}` : ""}`);
       }
       this.draw();
       this.raf = requestAnimationFrame(this.loop);

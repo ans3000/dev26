@@ -82,6 +82,8 @@
 
       <section>
         <div class="panel" id="opPanel">
+          <div class="muted" style="margin-bottom:.3rem">클래스 (여러 개 선택 가능 · 비우면 전체)</div>
+          <div class="chips" id="opClassBox" style="margin-bottom:.8rem"></div>
           <div class="row">
             <label class="inline">인원
               <select id="teamSize"></select>
@@ -94,8 +96,9 @@
         </div>
 
         <div class="panel hidden" id="isPanel">
-          <h2>모집권</h2>
+          <h2>모집권 <span class="count-badge">여러 개 선택 가능 · 비우면 아무 클래스</span></h2>
           <div class="chips" id="ticketBox"></div>
+          <p class="muted">통합 전략에서는 왼쪽 필터의 '클래스'는 쓰지 않고 모집권 클래스만 봅니다. 레어도·소속 등 다른 필터는 그대로 적용됩니다.</p>
           <div class="row" style="margin-top:.8rem">
             <button class="btn primary big" type="button" id="recruit">모집</button>
             <button class="btn small danger" type="button" id="newRun">새 런</button>

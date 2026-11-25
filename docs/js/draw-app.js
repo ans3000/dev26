@@ -47,7 +47,12 @@
       osc.start(); osc.stop(audio.currentTime + 0.05);
     } catch { /* 오디오를 못 쓰는 환경은 조용히 넘어간다 */ }
   }
-  const ui = { tick, status: (text) => { $("#stageStatus").textContent = text; } };
+  // 엔진이 앱에 부탁하는 일: 소리, 상태 글, 그리고 가라폰처럼 버튼 없이 시작하는 추첨
+  const ui = {
+    tick,
+    status: (text) => { $("#stageStatus").textContent = text; },
+    requestDraw: (play) => runDraw(play) || Promise.resolve(),
+  };
 
   // ---------- 그리기 ----------
   function renderEntries() {
@@ -71,45 +76,67 @@
     $("#engineOptions").replaceChildren(...(state.engine.options ? state.engine.options() : []));
     $("#engineHelp").textContent = state.engine.help;
     state.engine.setEntries(remaining());
+    setControls("idle");
     ui.status("");
   }
 
   function refreshAll() { save(); renderEntries(); renderWinners(); if (!state.busy) state.engine.setEntries(remaining()); }
 
   // ---------- 추첨 ----------
-  async function startDraw() {
+  /**
+   * 추첨 한 번을 돌린다. play(preset)은 엔진의 연출을 시작하고 결과(이름 또는 {name, order})로 끝나는 Promise.
+   * 핀볼은 물리로 정하고, 나머지는 가중치(추첨공 수) 비율로 먼저 뽑은 뒤 그 결과로 멈추는 연출을 한다.
+   */
+  async function runDraw(play) {
     if (state.busy) return;
     const pool = remaining();
     if (!pool.length) { toast(state.entries.length ? "남은 참가자가 없습니다. 당첨자를 초기화하세요" : "명단을 먼저 넣어 주세요"); return; }
     state.busy = true;
-    setControls(true);
-    state.engine.setEntries(pool);
-    // 핀볼은 물리로 정하고, 나머지는 가중치(추첨공 수) 비율로 먼저 뽑은 뒤 그 결과로 멈추는 연출을 한다
+    setControls("running");
     const preset = state.engineKey === "pinball" ? null : weightedPick(pool, (e) => e.weight);
     try {
-      const name = await state.engine.start(preset);
+      const result = await play(preset);
+      const { name, order } = typeof result === "string" ? { name: result, order: null } : result;
       state.winners.push({ name, method: METHOD_LABEL[state.engineKey], time: new Date().toLocaleTimeString() });
       save();
       renderWinners();
       renderEntries();
-      showWinner(name);
+      showWinner(name, order);
     } finally {
       state.busy = false;
-      setControls(false);
+      setControls("idle");
     }
   }
 
-  function setControls(running) {
-    $("#startBtn").disabled = running;
-    $("#skipBtn").disabled = !running;
+  /** START 한 번: 돌기 시작. 다시 누르면(STOP) 멈추기 시작한다(룰렛·슬롯). */
+  function onStartButton() {
+    if (!state.busy) {
+      state.engine.setEntries(remaining());
+      runDraw((preset) => state.engine.start(preset));
+      if (state.busy && state.engine.canStop) setControls("stoppable");
+    } else if (state.engine.canStop) {
+      state.engine.stop();
+      setControls("running");
+    }
+  }
+
+  function setControls(mode) {
+    const start = $("#startBtn");
+    start.classList.toggle("hidden", Boolean(state.engine.noButton));
+    start.textContent = mode === "stoppable" ? "STOP" : "START";
+    start.disabled = mode === "running";
+    const running = mode !== "idle";
     $$("#engineTabs button").forEach((b) => { b.disabled = running; });
     $("#applyText").disabled = running;
     $("#fileInput").disabled = running;
   }
 
   // ---------- 당첨 팝업 + 꽃가루 ----------
-  function showWinner(name) {
+  function showWinner(name, order) {
     $("#winnerName").textContent = name;
+    // 핀볼 '끝까지 진행'이면 전체 순위도 보여 준다
+    $("#orderList").classList.toggle("hidden", !order);
+    $("#orderList").replaceChildren(...(order || []).map((n) => el("li", { class: n === name ? "win" : "" }, n)));
     $("#winnerModal").classList.remove("hidden");
     confetti();
     $("#closeModal").focus();
@@ -181,8 +208,7 @@
       if (state.busy) return;
       state.engineKey = b.dataset.engine; save(); mountEngine();
     }));
-    $("#startBtn").addEventListener("click", startDraw);
-    $("#skipBtn").addEventListener("click", () => state.engine.skip());
+    $("#startBtn").addEventListener("click", onStartButton);
     $("#closeModal").addEventListener("click", closeWinner);
     $("#winnerModal").addEventListener("click", (e) => { if (e.target.id === "winnerModal") closeWinner(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#winnerModal").classList.contains("hidden")) closeWinner(); });

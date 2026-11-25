@@ -95,6 +95,16 @@ test("randomMissions는 실제로 뽑을 수 있는 조합만 준다", () => {
   }
 });
 
+test("통합전략: 모집권 클래스 여러 개 중에서만 뽑는다", () => {
+  const rng = seeded(41);
+  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
+  for (let i = 0; i < 50; i++) {
+    const op = Ark.pickRecruit(pool, ["메딕", "서포터"], [], [], rng.int);
+    assert.ok(["메딕", "서포터"].includes(op.position));
+  }
+  assert.ok(Ark.pickRecruit(pool, [], [], [], rng.int), "비면 아무 클래스");
+});
+
 test("통합전략: 모집권 클래스만, 이미 모집한 사람은 다시 안 나온다", () => {
   const rng = seeded(4);
   const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
@@ -158,6 +168,15 @@ test("일반 배너: 150회 동안 픽업 6★가 없으면 다음 6★는 픽�
   assert.equal(result.rarity, 6);
   assert.ok(banner.rateUp6.includes(result.id));
   assert.ok(result.focus);
+});
+
+test("중국 선행 포함을 켜면 글로벌 미출시 오퍼레이터도 풀에 들어간다", () => {
+  const off = Gacha.standardPool(OPS);
+  const on = Gacha.standardPool(OPS, { includeCn: true });
+  assert.ok(off.every((o) => o.server === "global"));
+  assert.ok(on.some((o) => o.server === "cn_only"));
+  assert.ok(on.length > off.length);
+  assert.ok(on.every((o) => !o.limited && !o.collab));
 });
 
 test("한정 배너: 6★ 중 픽업 2명이 약 70%, 한정 픽업 약 35%", () => {

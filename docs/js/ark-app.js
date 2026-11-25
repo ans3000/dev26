@@ -14,7 +14,8 @@
     missions: saved.missions || [],
     teamSize: saved.teamSize || 12,
     team: [],
-    ticket: saved.ticket || "",
+    // 모집권 클래스는 여러 개 고를 수 있다. 예전 저장값(문자열)은 배열로 바꾼다
+    tickets: Array.isArray(saved.tickets) ? saved.tickets : saved.ticket ? [saved.ticket] : [],
     roster: (saved.roster || []).map((id) => OP_BY_ID.get(id)).filter(Boolean),
     lastRecruit: null,
     openFolds: saved.openFolds || ["rarity", "position"],
@@ -23,7 +24,7 @@
   function save() {
     store.set(SAVE_KEY, {
       mode: state.mode, filter: state.filter, missions: state.missions, teamSize: state.teamSize,
-      ticket: state.ticket, roster: state.roster.map((op) => op.id), openFolds: state.openFolds,
+      tickets: state.tickets, roster: state.roster.map((op) => op.id), openFolds: state.openFolds,
     });
   }
 
@@ -88,6 +89,7 @@
         }, opName(id)))))
       : "");
     $("#poolCount").textContent = `후보 ${currentPool().length}명`;
+    renderOpClasses();
   }
 
   function renderMissions() {
@@ -116,14 +118,29 @@
   }
 
   function renderIS() {
-    $("#ticketBox").replaceChildren(...["", ...Core.POSITIONS].map((p) => el("span", {
-      class: `chip${state.ticket === p ? " on" : ""}`, onclick() { state.ticket = p; save(); renderIS(); },
-    }, p || "아무 클래스")));
+    $("#ticketBox").replaceChildren(...classChips(state.tickets, (next) => { state.tickets = next; save(); renderIS(); }));
     $("#recruitResult").replaceChildren(state.lastRecruit ? opCard(state.lastRecruit, { big: true }) : "");
     $("#rosterCount").textContent = `${state.roster.length}명`;
     $("#rosterCards").replaceChildren(...state.roster.map((op) => opCard(op, {
       onClick() { state.roster = state.roster.filter((x) => x !== op); save(); renderIS(); },
     })));
+  }
+
+  /**
+   * 클래스 칩 줄: '전체' + 8개 클래스. 여러 개를 켤 수 있고, 아무것도 안 켜면 전체.
+   * 통합전략 모집권과 랜덤 편성 위쪽 줄이 같은 모양을 쓴다.
+   */
+  function classChips(selected, onChange) {
+    const all = el("span", { class: `chip${selected.length ? "" : " on"}`, onclick() { onChange([]); } }, "전체");
+    return [all, ...Core.POSITIONS.map((p) => el("span", {
+      class: `chip${selected.includes(p) ? " on" : ""}`,
+      onclick() { onChange(selected.includes(p) ? selected.filter((x) => x !== p) : [...selected, p]); },
+    }, p))];
+  }
+
+  // 랜덤 편성 위쪽 클래스 줄은 필터의 '클래스' 항목과 같은 값을 쓴다(한쪽을 바꾸면 다른 쪽도 바뀜)
+  function renderOpClasses() {
+    $("#opClassBox").replaceChildren(...classChips(state.filter.position, (next) => { state.filter.position = next; changed(); }));
   }
 
   function renderMode() {
@@ -228,7 +245,9 @@
 
     // 통합전략
     $("#recruit").addEventListener("click", () => {
-      const op = Core.pickRecruit(currentPool(), state.ticket, state.roster, state.missions);
+      // 통합전략은 모집권이 클래스를 정하므로, 필터의 클래스 선택은 무시한다
+      const pool = Core.applyFilter(OPS, { ...state.filter, position: [] });
+      const op = Core.pickRecruit(pool, state.tickets, state.roster, state.missions);
       if (!op) { toast("이 모집권으로 모집할 수 있는 오퍼레이터가 없습니다"); return; }
       state.lastRecruit = op;
       state.roster.push(op);

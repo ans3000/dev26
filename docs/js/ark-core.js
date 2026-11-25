@@ -236,11 +236,12 @@
     return order;
   }
 
-  /** 통합전략: 모집권 클래스(없으면 아무 클래스)에서, 이미 모집한 사람을 빼고 1명. 미션 위반자도 뺀다. */
-  function pickRecruit(pool, ticketClass, recruited, missions, rng = Common.randomInt) {
+  /** 통합전략: 고른 모집권 클래스들(비면 아무 클래스) 중에서, 이미 모집한 사람을 빼고 1명. 미션 위반자도 뺀다. */
+  function pickRecruit(pool, ticketClasses, recruited, missions, rng = Common.randomInt) {
+    const classes = [].concat(ticketClasses || []).filter(Boolean); // 예전 저장값(문자열 하나)도 받는다
     const recruitedIds = new Set(recruited.map((op) => op.id));
     const candidates = pool.filter((op) =>
-      (!ticketClass || op.position === ticketClass) && !recruitedIds.has(op.id) && canAdd(recruited, op, missions));
+      (!classes.length || classes.includes(op.position)) && !recruitedIds.has(op.id) && canAdd(recruited, op, missions));
     return candidates.length ? candidates[rng(candidates.length)] : null;
   }
 

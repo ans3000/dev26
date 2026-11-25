@@ -1,12 +1,14 @@
 /*
  * 추첨 애니메이션: 룰렛 · 슬롯머신 · 가라폰. (핀볼은 draw-pinball.js)
  * 모든 엔진은 같은 모양을 따른다:
- *   new Engine(stage, ui) → setEntries(list) → start(winner) : Promise<당첨 이름> → skip() → destroy()
+ *   new Engine(stage, ui) → setEntries(list) → start(winner) : Promise<당첨 이름> → (stop()) → destroy()
+ *   canStop=true인 엔진(룰렛·슬롯)은 START로 돌기 시작해 STOP(stop())으로 멈춘다.
+ *   가라폰은 버튼 없이 손잡이로 진행하고, 다 돌리면 ui.requestDraw(play)로 앱에 추첨을 요청한다.
  * 당첨자는 앱이 가중치 추첨으로 먼저 정하고, 엔진은 그 결과로 '멈추는 연출'만 한다(가라폰·룰렛·슬롯).
  */
 (function (root) {
   "use strict";
-  const { randomInt, randomFloat, shuffle } = root.Common;
+  const { randomFloat, shuffle } = root.Common;
   const TAU = Math.PI * 2;
 
   // ---------- 공통 도구 ----------
@@ -43,27 +45,8 @@
   }
 
   const easeOutCubic = (t) => 1 - (1 - t) ** 3;
-  const randomDuration = (minMs, maxMs) => minMs + randomInt(maxMs - minMs + 1);
-
-  /** requestAnimationFrame 반복. skip()을 부르면 남은 시간을 건너뛴다. */
-  class Animator {
-    constructor() { this.raf = 0; this.skipped = false; }
-    run(duration, frame) {
-      return new Promise((resolve) => {
-        const begin = performance.now();
-        const tick = (now) => {
-          const elapsed = this.skipped ? duration : Math.min(duration, now - begin);
-          frame(elapsed, duration);
-          if (elapsed >= duration) { this.raf = 0; resolve(); return; }
-          this.raf = requestAnimationFrame(tick);
-        };
-        this.skipped = false;
-        this.raf = requestAnimationFrame(tick);
-      });
-    }
-    skip() { this.skipped = true; }
-    stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
-  }
+  const mod = (n, m) => ((n % m) + m) % m;
+  const randomBetween = (min, max) => min + randomFloat() * (max - min);
 
   // ---------- 룰렛 ----------
   class Wheel {
@@ -72,8 +55,10 @@
       Object.assign(this, makeCanvas(stage, 560, 560));
       this.entries = [];
       this.angle = 0;
-      this.animator = new Animator();
-      this.help = "START를 누르면 30~90초 사이 무작위 시간 동안 돌다가 멈춥니다. 칸 크기는 추첨공 개수에 비례합니다.";
+      this.phase = "idle"; // idle → spin → stopping → idle
+      this.canStop = true;
+      this.frame = this.frame.bind(this);
+      this.help = "START를 누르면 돌기 시작하고, STOP을 누르면 4~6초 동안 천천히 멈춥니다. 칸 크기는 추첨공 개수에 비례합니다.";
     }
 
     setEntries(entries) { this.entries = entries; this.draw(); }
@@ -130,31 +115,62 @@
       if (!segs.length) { ctx.fillStyle = "#888"; ctx.font = "16px sans-serif"; ctx.textAlign = "center"; ctx.fillText("명단을 넣어 주세요", cx, cy + 60); }
     }
 
-    async start(winner) {
-      const segs = this.segments();
-      const target = segs.find((s) => s.entry.name === winner.name);
-      const duration = randomDuration(30000, 90000);
-      // 당첨 칸 안의 무작위 지점(가장자리 10%는 피함)이 바늘 아래에 오도록 끝 각도를 정한다
-      const point = target.start + (target.end - target.start) * (0.1 + 0.8 * randomFloat());
-      const start = this.angle;
-      const turns = Math.round((duration / 1000) * 0.85);
-      let end = -Math.PI / 2 - point;
-      end += TAU * Math.ceil((start + turns * TAU - end) / TAU);
-      let lastSeg = null;
-      await this.animator.run(duration, (t, T) => {
-        this.angle = start + (end - start) * easeOutCubic(t / T);
-        const seg = this.segmentAtPointer(segs, this.angle);
-        if (seg !== lastSeg) { lastSeg = seg; this.ui.tick(); }
-        this.ui.status(`${Math.ceil((T - t) / 1000)}초 · ${seg.entry.name}`);
-        this.draw();
-      });
-      this.angle = end % TAU;
-      this.draw(this.segmentAtPointer(segs, this.angle));
-      return winner.name;
+    start(winner) {
+      this.winner = winner;
+      this.segs = this.segments();
+      this.phase = "spin";
+      this.speed = 0;
+      this.lastSeg = null;
+      this.prev = performance.now();
+      this.raf = requestAnimationFrame(this.frame);
+      return new Promise((resolve) => { this.resolve = resolve; });
     }
 
-    skip() { this.animator.skip(); }
-    destroy() { this.animator.stop(); }
+    /**
+     * STOP: 당첨 칸 안의 무작위 지점이 바늘 아래에서 멈추도록 감속 계획을 세운다.
+     * easeOutCubic의 처음 속도는 3×이동량÷시간이라, 이동량을 정한 뒤 시간을 거꾸로 맞추면 속도가 끊기지 않는다.
+     */
+    stop() {
+      if (this.phase !== "spin") return;
+      const target = this.segs.find((seg) => seg.entry.name === this.winner.name);
+      const point = target.start + (target.end - target.start) * randomBetween(0.1, 0.9);
+      const minTotal = (this.speed * randomBetween(4, 6)) / 3;
+      const wanted = -Math.PI / 2 - point;
+      this.from = this.angle;
+      this.total = minTotal + mod(wanted - (this.from + minTotal), TAU);
+      this.duration = (3 * this.total) / this.speed;
+      this.stopStart = performance.now();
+      this.phase = "stopping";
+    }
+
+    frame(now) {
+      const dt = Math.min(0.05, (now - this.prev) / 1000);
+      this.prev = now;
+      if (this.phase === "spin") {
+        const maxSpeed = 2.2 * TAU;
+        this.speed = Math.min(maxSpeed, this.speed + (maxSpeed * dt) / 0.6);
+        this.angle += this.speed * dt;
+        this.ui.status("STOP을 누르면 멈춥니다");
+      } else if (this.phase === "stopping") {
+        const t = Math.min(1, (now - this.stopStart) / 1000 / this.duration);
+        this.angle = this.from + this.total * easeOutCubic(t);
+        if (t >= 1) { this.finish(); return; }
+      }
+      const seg = this.segmentAtPointer(this.segs, this.angle);
+      if (seg !== this.lastSeg) { this.lastSeg = seg; this.ui.tick(); }
+      if (this.phase === "stopping") this.ui.status(seg.entry.name);
+      this.draw();
+      this.raf = requestAnimationFrame(this.frame);
+    }
+
+    finish() {
+      this.phase = "idle";
+      this.angle = mod(this.angle, TAU);
+      this.draw(this.segmentAtPointer(this.segs, this.angle));
+      this.resolve(this.winner.name);
+    }
+
+    destroy() { cancelAnimationFrame(this.raf); }
   }
 
   // ---------- 슬롯머신 ----------
@@ -164,9 +180,11 @@
       Object.assign(this, makeCanvas(stage, 660, 400));
       this.entries = [];
       this.reels = [];
-      this.animator = new Animator();
       this.rowHeight = 74;
-      this.help = "START를 누르면 30~40초 동안 세 릴이 돌고, 왼쪽부터 차례로 멈춥니다. 세 칸이 같은 이름으로 맞으면 당첨!";
+      this.phase = "idle";
+      this.canStop = true;
+      this.frame = this.frame.bind(this);
+      this.help = "START를 누르면 세 릴이 돌고, STOP을 누르면 왼쪽부터 차례로 멈춥니다. 세 칸이 같은 이름으로 맞으면 당첨!";
     }
 
     setEntries(entries) {
@@ -224,51 +242,68 @@
       }
     }
 
+    start(winner) {
+      this.winner = winner;
+      this.phase = "spin";
+      this.speed = 0;
+      this.stoppedCount = 0;
+      this.lastRow = [0, 0, 0];
+      this.prev = performance.now();
+      this.raf = requestAnimationFrame(this.frame);
+      return new Promise((resolve) => { this.resolve = resolve; });
+    }
+
     /**
-     * 릴 하나의 위치: 일정 속도로 돌다가 마지막 decel 구간에 등감속으로 멈춘다.
-     * 끝 위치는 당첨 이름이 가운데 줄에 오도록 맞춘다.
+     * STOP: 릴마다 '일정 속도로 조금 더 돌다가 1초 동안 등감속'하는 계획을 세운다.
+     * 일정 속도 구간을 살짝 늘려서, 멈춘 자리에 당첨 이름이 정확히 가운데 오게 맞춘다.
      */
-    planReel(reel, winnerName, stopAt) {
-      const n = reel.order.length;
-      const decel = Math.min(4500, stopAt * 0.35);
-      const roughDistance = 14 * ((stopAt - decel / 2) / 1000);
-      const targetIndex = reel.order.indexOf(winnerName);
-      const startIndex = Math.round(reel.pos) % n;
-      let distance = Math.floor(roughDistance / n) * n + (((targetIndex - startIndex) % n) + n) % n;
-      if (distance < n) distance += n;
-      const speed = distance / (stopAt - decel / 2);
-      const from = Math.round(reel.pos);
-      return (t) => {
-        if (t >= stopAt) return from + distance;
-        if (t <= stopAt - decel) return from + speed * t;
-        const tau = t - (stopAt - decel);
-        return from + speed * (stopAt - decel) + speed * tau - (speed * tau * tau) / (2 * decel);
-      };
-    }
-
-    async start(winner) {
-      const duration = randomDuration(30000, 40000);
-      const stops = [duration * 0.58, duration * 0.79, duration];
-      const plans = this.reels.map((reel, i) => this.planReel(reel, winner.name, stops[i]));
-      const lastRow = [0, 0, 0];
-      await this.animator.run(duration, (t, T) => {
-        this.reels.forEach((reel, i) => {
-          reel.pos = plans[i](t);
-          if (Math.floor(reel.pos) !== lastRow[i]) { lastRow[i] = Math.floor(reel.pos); if (i === 2 || t < stops[i]) this.ui.tick(); }
-        });
-        const stopped = stops.filter((s) => t >= s).length;
-        this.stoppedCount = stopped;
-        this.ui.status(`${Math.ceil((T - t) / 1000)}초 · 멈춘 릴 ${stopped}/3`);
-        this.draw();
+    stop() {
+      if (this.phase !== "spin") return;
+      const v = this.speed;
+      const decel = 1;
+      const now = performance.now();
+      this.plans = this.reels.map((reel, i) => {
+        const n = reel.order.length;
+        const stopAt = [0.9, 1.7, 2.6][i] + randomBetween(0, 0.3);
+        const from = reel.pos;
+        const rough = v * (stopAt - decel) + (v * decel) / 2;
+        const extra = mod(reel.order.indexOf(this.winner.name) - (from + rough), n);
+        const cruise = stopAt - decel + extra / v;
+        return { from, cruise, end: cruise + decel, at: (t) => (t < cruise ? from + v * t : from + v * cruise + v * Math.min(t - cruise, decel) - (v * Math.min(t - cruise, decel) ** 2) / (2 * decel)) };
       });
-      this.reels.forEach((reel, i) => { reel.pos = plans[i](Infinity); });
-      this.stoppedCount = 3;
-      this.draw(true);
-      return winner.name;
+      this.stopStart = now;
+      this.phase = "stopping";
     }
 
-    skip() { this.animator.skip(); }
-    destroy() { this.animator.stop(); }
+    frame(now) {
+      const dt = Math.min(0.05, (now - this.prev) / 1000);
+      this.prev = now;
+      if (this.phase === "spin") {
+        this.speed = Math.min(14, this.speed + (14 * dt) / 0.5);
+        for (const reel of this.reels) reel.pos += this.speed * dt;
+        this.ui.status("STOP을 누르면 멈춥니다");
+      } else if (this.phase === "stopping") {
+        const t = (now - this.stopStart) / 1000;
+        this.reels.forEach((reel, i) => { reel.pos = this.plans[i].at(Math.min(t, this.plans[i].end)); });
+        this.stoppedCount = this.plans.filter((plan) => t >= plan.end).length;
+        this.ui.status(`멈춘 릴 ${this.stoppedCount}/3`);
+        if (this.stoppedCount === 3) { this.finish(); return; }
+      }
+      this.reels.forEach((reel, i) => {
+        if (Math.floor(reel.pos) !== this.lastRow[i]) { this.lastRow[i] = Math.floor(reel.pos); if (i === this.stoppedCount) this.ui.tick(); }
+      });
+      this.draw();
+      this.raf = requestAnimationFrame(this.frame);
+    }
+
+    finish() {
+      this.phase = "idle";
+      this.reels.forEach((reel, i) => { reel.pos = Math.round(this.plans[i].at(this.plans[i].end)); });
+      this.draw(true);
+      this.resolve(this.winner.name);
+    }
+
+    destroy() { cancelAnimationFrame(this.raf); }
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -283,11 +318,12 @@
       this.ui = ui;
       Object.assign(this, makeCanvas(stage, 620, 470));
       this.cx = 250; this.cy = 215; this.R = 160;
-      this.drumAngle = 0; this.omega = 0; this.progress = 0; this.need = 0;
+      this.drumAngle = 0; this.omega = 0; this.progress = 0;
       this.balls = []; this.out = null; this.entries = [];
-      this.waiting = null; this.dragging = false; this.lastPointerAngle = 0; this.lastMoveTime = 0;
+      this.releasing = false; this.dragging = false; this.lastPointerAngle = 0; this.lastMoveTime = 0;
       this.showBalls = root.Common.store.get("garapon-show-balls", true);
-      this.help = "START를 누른 뒤 손잡이(동그란 손잡이)를 마우스나 손가락으로 잡고 빙글빙글 돌리세요. 충분히 돌리면 공이 나옵니다.";
+      this.noButton = true; // START 버튼 없이 손잡이로만 진행
+      this.help = "손잡이를 마우스나 손가락으로 잡고 한 바퀴 이상 돌린 뒤 멈추거나 손을 떼면 공이 나옵니다.";
       this.bindPointer();
       this.loop = this.loop.bind(this);
       this.prev = performance.now();
@@ -317,7 +353,9 @@
     bindPointer() {
       const angleOf = (e) => { const p = pointerPos(this.canvas, this.width, e); return Math.atan2(p.y - this.cy, p.x - this.cx); };
       this.canvas.addEventListener("pointerdown", (e) => {
-        this.dragging = true; this.lastPointerAngle = angleOf(e); this.lastMoveTime = performance.now();
+        if (this.releasing) return;
+        this.dragging = true; this.progress = 0; this.out = null;
+        this.lastPointerAngle = angleOf(e); this.lastMoveTime = performance.now();
         this.canvas.setPointerCapture(e.pointerId);
       });
       this.canvas.addEventListener("pointermove", (e) => {
@@ -329,47 +367,45 @@
         this.lastPointerAngle = a;
         const now = performance.now();
         const dt = Math.max(8, now - this.lastMoveTime) / 1000;
-        this.lastMoveTime = now;
+        if (Math.abs(delta) > 0.01) this.lastMoveTime = now; // 거의 안 움직이면 '멈춤'으로 센다
         this.drumAngle += delta;
         this.omega = this.omega * 0.6 + (delta / dt) * 0.4;
-        if (this.waiting) {
-          this.progress += Math.abs(delta);
-          if (Math.floor(this.drumAngle / (TAU / 8)) !== this.lastClack) { this.lastClack = Math.floor(this.drumAngle / (TAU / 8)); this.ui.tick(); }
-          this.ui.status(`돌린 양 ${Math.min(100, Math.round((this.progress / this.need) * 100))}%`);
-          if (this.progress >= this.need) this.release();
-        }
+        this.progress += Math.abs(delta);
+        if (Math.floor(this.drumAngle / (TAU / 8)) !== this.lastClack) { this.lastClack = Math.floor(this.drumAngle / (TAU / 8)); this.ui.tick(); }
+        this.ui.status(this.progress >= TAU ? "멈추거나 손을 떼면 공이 나옵니다" : `한 바퀴까지 ${Math.round((this.progress / TAU) * 100)}%`);
       });
-      const end = () => { this.dragging = false; };
+      const end = () => { if (this.dragging) { this.dragging = false; this.tryRelease(); } };
       this.canvas.addEventListener("pointerup", end);
       this.canvas.addEventListener("pointercancel", end);
     }
 
-    start(winner) {
-      this.winner = winner;
+    /** 한 바퀴 이상 돌렸으면 앱에 추첨을 요청한다. 덜 돌렸으면 처음부터 다시. */
+    tryRelease() {
+      if (this.progress < TAU) {
+        if (this.progress > 0.2) this.ui.status("한 바퀴 이상 돌려 주세요");
+        this.progress = 0;
+        return;
+      }
       this.progress = 0;
-      this.need = TAU * (1.6 + randomFloat() * 1.2); // 1.6~2.8바퀴
-      this.out = null;
-      this.ui.status("손잡이를 잡고 돌리세요!");
-      return new Promise((resolve) => { this.waiting = resolve; });
+      this.releasing = true;
+      this.ui.requestDraw((winner) => this.release(winner)).finally(() => { this.releasing = false; });
     }
 
-    /** 배출구에서 당첨 공이 굴러 나온다. */
-    release() {
-      const resolve = this.waiting;
-      this.waiting = null;
+    /** 배출구에서 당첨 공이 굴러 나온다. 공이 접시에 닿을 무렵 끝난다. */
+    release(winner) {
       if (this.balls.length) this.balls.pop();
-      const winnerIndex = this.entries.findIndex((e) => e.name === this.winner.name);
+      const winnerIndex = this.entries.findIndex((e) => e.name === winner.name);
       const exit = this.exitPoint();
-      this.out = { x: exit.x, y: exit.y, vx: 60, vy: 0, color: colorFor(Math.max(0, winnerIndex)), name: this.winner.name, settled: 0 };
+      this.out = { x: exit.x, y: exit.y, vx: 60, vy: 0, color: colorFor(Math.max(0, winnerIndex)), name: winner.name };
       this.ui.status("공이 나왔습니다!");
-      setTimeout(() => resolve(this.winner.name), 1600);
+      return new Promise((resolve) => setTimeout(() => resolve(winner.name), 1600));
     }
 
     exitPoint() { return { x: this.cx + this.R * 0.62, y: this.cy + this.R * 0.82 }; }
 
-    skip() { if (this.waiting) { this.progress = this.need; this.release(); } }
 
     physics(dt) {
+      if (this.dragging && this.progress >= TAU && performance.now() - this.lastMoveTime > 400) { this.dragging = false; this.tryRelease(); }
       const { cx, cy } = this;
       const inner = this.R * 0.9 - 12;
       if (!this.dragging) this.omega *= 0.97;
@@ -448,10 +484,10 @@
       ctx.strokeStyle = dark ? "#8a90a0" : "#9aa0ad"; ctx.lineWidth = 8; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(hx, hy); ctx.stroke();
       ctx.beginPath(); ctx.arc(cx, cy, 10, 0, TAU); ctx.fillStyle = dark ? "#8a90a0" : "#9aa0ad"; ctx.fill();
-      ctx.beginPath(); ctx.arc(hx, hy, 17, 0, TAU); ctx.fillStyle = this.waiting ? "#ffdac1" : (dark ? "#3a3f4b" : "#eef0f4"); ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = this.waiting ? "#ffb38a" : line; ctx.stroke();
-      if (this.waiting) {
-        ctx.beginPath(); ctx.arc(cx, cy, R + 18, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.progress / this.need));
+      ctx.beginPath(); ctx.arc(hx, hy, 17, 0, TAU); ctx.fillStyle = this.dragging ? "#ffdac1" : (dark ? "#3a3f4b" : "#eef0f4"); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = this.dragging ? "#ffb38a" : line; ctx.stroke();
+      if (this.dragging && this.progress > 0) {
+        ctx.beginPath(); ctx.arc(cx, cy, R + 18, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, this.progress / TAU));
         ctx.strokeStyle = "#a8d8ea"; ctx.lineWidth = 5; ctx.stroke();
       }
       if (this.out) {
@@ -485,5 +521,5 @@
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = g; ctx.fill();
   }
 
-  root.DrawEngines = { Wheel, Slot, Garapon, makeCanvas, pointerPos, colorFor, fitText, Animator, drawBall, randomDuration };
+  root.DrawEngines = { Wheel, Slot, Garapon, makeCanvas, pointerPos, colorFor, fitText, drawBall };
 })(window);

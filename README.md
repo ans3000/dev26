@@ -15,7 +15,7 @@ docs/
   css/       style.css(공통) + 페이지별
   js/        common.js(난수·DOM·저장)
              *-core.js  순수 로직(node로 테스트)   *-app.js  화면
-             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 11개) draw-parse.js(txt/csv/xlsx)
+             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 9개) draw-parse.js(txt/csv/xlsx)
   data/      operators.js, saju.js  ← tools/build_data.py 가 만든다
   images/ops/ 오퍼레이터 아이콘
 tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성)

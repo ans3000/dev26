@@ -76,25 +76,7 @@
         return m;
       },
     },
-    stairs: {
-      label: "계단 폭포",
-      build() {
-        const m = createMap(3400);
-        for (let i = 0; i < 16; i++) {
-          const y = 300 + i * 165;
-          const left = i % 2 === 0;
-          for (let k = 0; k < 3; k++) {
-            const x = left ? 60 + k * 210 : W - 60 - k * 210;
-            wall(m, x, y + k * 18, x + (left ? 120 : -120), y + k * 18 + 34, 4, 0.35);
-          }
-          peg(m, left ? W - 70 : 70, y + 90, 10);
-          if (i % 4 === 3) bumper(m, W / 2, y + 110, 20);
-        }
-        return m;
-      },
-    },
-
-    // ---------- 새 맵 8개 ----------
+    // ---------- 복잡한 맵 ----------
     maze: {
       label: "지그재그 미로",
       build() {
@@ -192,21 +174,6 @@
           spinner(m, W / 2, top + 270, 40, (i % 2 ? -1 : 1) * (3 + i * 0.4), 2);
           pegField(m, top + 340, top + 520, 64, 56, 7);
           if (i % 2) { bumper(m, 140, top + 420, 20); bumper(m, W - 140, top + 420, 20); }
-        }
-        return m;
-      },
-    },
-    crosswind: {
-      label: "십자 폭풍",
-      build() {
-        const m = createMap(3700);
-        let row = 0;
-        for (let y = 340; y < 3100; y += 190, row++) {
-          const offset = row % 2 ? 115 : 0;
-          for (let x = 120 + offset; x < W - 60; x += 230) spinner(m, x, y, 58, (row % 2 ? -1 : 1) * (2.5 + (row % 4)), 2);
-          // 세 줄마다 가로질러 열고 닫히는 문
-          if (row % 3 === 2) gate(m, 30, y + 95, W - 30, y + 95, 2.6, 1.3);
-          else for (let x = 60 + offset; x < W - 40; x += 230) peg(m, x, y + 95, 8);
         }
         return m;
       },

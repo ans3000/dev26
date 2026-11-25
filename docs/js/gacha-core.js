@@ -20,9 +20,9 @@
   const SPARK = 300;
   const ORUNDUM_PER_PULL = 600;
 
-  /** 헤드헌팅에 나오는 오퍼레이터: 글로벌 출시, 3~6성, 콜라보·한정 제외. */
-  function standardPool(operators) {
-    return operators.filter((op) => op.server === "global" && !op.collab && !op.limited && op.rarity >= 3);
+  /** 헤드헌팅에 나오는 오퍼레이터: 3~6성, 콜라보·한정 제외. includeCn이면 중국 선행(아직 글로벌 미출시)도 넣는다. */
+  function standardPool(operators, { includeCn = false } = {}) {
+    return operators.filter((op) => (op.server === "global" || includeCn) && !op.collab && !op.limited && op.rarity >= 3);
   }
 
   /** 6★ 없이 이어진 횟수(pity)일 때 이번 뽑기의 등급별 확률. */
