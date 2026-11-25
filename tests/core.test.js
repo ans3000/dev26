@@ -278,3 +278,57 @@ test("EUC-KR CSV도 읽는다", () => {
   const bytes = new Uint8Array([0xc0, 0xcc, 0xb8, 0xa7, 0x0a, 0xc8, 0xab]); // "이름\n홍"
   assert.equal(Parse.decodeText(bytes.buffer), "이름\n홍");
 });
+
+// ---------- 궁합 · 연도별 운세 ----------
+const G = () => global.SAJU_DATA.gunghap;
+const pillarsOf = (y, m, d, h = null) => Saju.calcPillars({ year: y, month: m, day: d, hour: h, minute: 0, longitude: 126.98, trueSolar: true }, global.SAJU_DATA).indexes;
+
+test("궁합: 순서를 바꿔도 점수가 같고 0~100 안이다", () => {
+  const rng = seeded(77);
+  for (let i = 0; i < 100; i++) {
+    const a = pillarsOf(1950 + rng.int(60), 1 + rng.int(12), 1 + rng.int(28), rng.int(24));
+    const b = pillarsOf(1950 + rng.int(60), 1 + rng.int(12), 1 + rng.int(28), rng.int(2) ? null : rng.int(24));
+    const ab = Saju.compatibility(a, b, G()), ba = Saju.compatibility(b, a, G());
+    assert.equal(ab.score, ba.score);
+    assert.ok(ab.score >= 0 && ab.score <= 100);
+    assert.ok(G().scoring.grades.some((g) => g.name === ab.grade));
+  }
+});
+
+test("궁합: 일간 판정 순서(합 → 충 → 상생 → 같은 오행 → 상극)", () => {
+  assert.equal(Saju.dayStemRelation(0, 5), "combine"); // 갑기합
+  assert.equal(Saju.dayStemRelation(0, 6), "clash"); // 갑경충
+  assert.equal(Saju.dayStemRelation(0, 2), "generate"); // 목생화
+  assert.equal(Saju.dayStemRelation(0, 1), "same");
+  assert.equal(Saju.dayStemRelation(0, 4), "control"); // 목극토
+});
+
+test("궁합: 지지 관계 — 자형은 same·punishment 둘 다, 자미는 원진·해", () => {
+  const rel = G().branchRelations;
+  assert.deepEqual(Saju.branchKeys(6, 6, rel), ["same", "punishment"]); // 오오 자형
+  assert.deepEqual(Saju.branchKeys(0, 3, rel), ["punishment"]); // 자묘 무례지형
+  assert.deepEqual(Saju.branchKeys(0, 7, rel), ["resentment", "harm"]);
+  assert.deepEqual(Saju.branchKeys(0, 6, rel), ["clash"]);
+  assert.deepEqual(Saju.branchKeys(0, 1, rel), ["sixCombine"]);
+});
+
+test("궁합: 지지 점수는 좋은 것 최대 1개 + 나쁜 것 최대 1개 × 자리 가중치", () => {
+  // 일지만 다르고 나머지는 같은 두 원국을 만들어 일지 부분만 확인한다
+  const base = pillarsOf(1990, 3, 10, 12);
+  const r = Saju.compatibility(base, base, G());
+  const day = r.parts.find((p) => p.part === "일지");
+  const b = G().scoring.branch;
+  const selfPunish = G().branchRelations.punishment.self.map(Saju.branchByName).includes(base.day % 12);
+  assert.equal(day.score, (b.scores.same + (selfPunish ? b.scores.punishment : 0)) * b.pillarWeights.day);
+});
+
+test("연도별 운세: 내년·내후년 간지와 삼재", () => {
+  const me = pillarsOf(1995, 5, 15, 9); // 해(돼지)띠 → 사·오·미년 삼재
+  const ys = Saju.yongsin(me);
+  const f26 = Saju.yearFortune(me, 2026, ys.element, null);
+  const f27 = Saju.yearFortune(me, 2027, ys.element, null);
+  const f28 = Saju.yearFortune(me, 2028, ys.element, null);
+  assert.deepEqual([f26.name, f27.name, f28.name], ["병오", "정미", "무신"]);
+  assert.deepEqual([f26.samjae, f27.samjae, f28.samjae], ["눌삼재", "날삼재", null]);
+  for (const f of [f26, f27, f28]) assert.ok(f.stars >= 1 && f.stars <= 5);
+});

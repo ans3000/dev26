@@ -311,10 +311,197 @@
   /** 그 해(입춘 기준)의 세운 간지. */
   const yearGanji = (year) => mod(year - 4, 60);
 
+  // ---------- 지지 관계 ----------
+  const SIX_COMBINE = ["0,1", "2,11", "3,10", "4,9", "5,8", "6,7"];
+  const THREE_COMBINE = [[8, 0, 4], [11, 3, 7], [2, 6, 10], [5, 9, 1]];
+  const WONJIN = ["0,7", "1,6", "2,9", "3,8", "4,11", "5,10"];
+  const HARM = ["0,7", "1,6", "2,5", "3,4", "8,11", "9,10"];
+  const PUNISH = [[2, 5], [5, 8], [2, 8], [1, 10], [10, 7], [1, 7], [0, 3]]; // 인사신·축술미·자묘
+  const SELF_PUNISH = [4, 6, 9, 11]; // 진·오·유·해 자형
+  const pairKey = (a, b) => [a, b].sort((x, y) => x - y).join(",");
+
+  /** 운세용: 두 지지 사이의 관계 전부(합·충·형·해·원진). */
+  function branchRelationsAll(a, b) {
+    const key = pairKey(a, b);
+    const found = [];
+    if (SIX_COMBINE.includes(key)) found.push("육합");
+    if (a !== b && THREE_COMBINE.some((set) => set.includes(a) && set.includes(b))) found.push("삼합");
+    if (mod(a - b, 12) === 6) found.push("충");
+    if (PUNISH.some(([x, y]) => pairKey(x, y) === key) || (a === b && SELF_PUNISH.includes(a))) found.push("형");
+    if (HARM.includes(key)) found.push("해");
+    if (WONJIN.includes(key)) found.push("원진");
+    return found;
+  }
+
+  const GENERATES = { 목: "화", 화: "토", 토: "금", 금: "수", 수: "목" };
+  const CONTROLS = { 목: "토", 토: "수", 수: "화", 화: "금", 금: "목" };
+
+  // ---------- 연도별 운세 ----------
+  const SAMJAE_STAGE = ["들삼재", "눌삼재", "날삼재"];
+  /** 띠(연지) 기준 삼재: 삼합 그룹마다 정해진 세 해. */
+  function samjae(birthYearBranch, yearBranch) {
+    const groups = { 신자진: [2, 3, 4], 해묘미: [5, 6, 7], 인오술: [8, 9, 10], 사유축: [11, 0, 1] };
+    const group = Object.keys(GROUP3).find((k) => GROUP3[k].includes(birthYearBranch));
+    const i = groups[group].indexOf(yearBranch);
+    return i >= 0 ? SAMJAE_STAGE[i] : null;
+  }
+
+  const GOD_GROUP_TEXT = {
+    비겁: { good: "동료·경쟁 운. 독립하거나 새로 시작하기 좋다", care: "고집과 경쟁으로 돈이 새기 쉽다" },
+    식상: { good: "표현·재능 운. 창작·발표·취미가 빛난다", care: "말실수와 과로를 조심" },
+    재성: { good: "재물·현실 운. 돈과 성과가 따라온다", care: "욕심을 부리면 지출도 커진다" },
+    관성: { good: "직장·명예 운. 자리·책임·인정이 생긴다", care: "압박과 스트레스가 커질 수 있다" },
+    인성: { good: "공부·도움 운. 자격·문서·윗사람 도움", care: "생각만 많고 행동이 늦어질 수 있다" },
+  };
+
+  /**
+   * 한 해의 운세. 점수는 단순 규칙의 합이라 '흐름 참고용'이다.
+   * +: 그해 오행이 용신이거나 용신을 생함, 일지와 합 / -: 용신을 극함, 일지와 충·형·원진, 삼재
+   */
+  function yearFortune(idx, year, yong, dw) {
+    const yIdx = yearGanji(year);
+    const dayStem = idx.day % 10;
+    const stemGod = tenGod(dayStem, yIdx % 10);
+    const branchGod = tenGod(dayStem, mainHidden(yIdx % 12));
+    const yearEls = [STEMS[yIdx % 10][2], BRANCHES[yIdx % 12][2]];
+    let score = 0;
+    const notes = [];
+    for (const el of new Set(yearEls)) {
+      if (el === yong) { score += 2; notes.push(`${el} 기운이 용신이라 힘을 받는다`); }
+      else if (GENERATES[el] === yong) { score += 1; notes.push(`${el} 기운이 용신(${yong})을 돕는다`); }
+      else if (CONTROLS[el] === yong) { score -= 1; notes.push(`${el} 기운이 용신(${yong})을 누른다`); }
+    }
+    const withDay = branchRelationsAll(idx.day % 12, yIdx % 12);
+    const withYear = branchRelationsAll(idx.year % 12, yIdx % 12);
+    if (withDay.some((r) => r === "육합" || r === "삼합")) { score += 1; notes.push("일지와 합: 사람·인연이 모인다"); }
+    if (withDay.includes("충")) { score -= 2; notes.push("일지와 충: 이사·이직·관계 변화가 크다"); }
+    if (withDay.some((r) => r === "형" || r === "원진")) { score -= 1; notes.push(`일지와 ${withDay.filter((r) => r === "형" || r === "원진").join("·")}: 다툼·예민함 주의`); }
+    if (withYear.includes("충")) notes.push("띠와 충: 집안·환경 변화가 생기기 쉽다");
+    const sj = samjae(idx.year % 12, yIdx % 12);
+    if (sj) { score -= 1; notes.push(`${sj}: 무리한 확장보다 지키기`); }
+    const group = GROUP_OF[stemGod];
+    const stars = Math.max(1, Math.min(5, 3 + Math.round(score / 2)));
+    const activeDw = dw ? dw.list.find((d) => year >= d.year && year < d.year + 10) : null;
+    return {
+      year, idx: yIdx, name: ganjiName(yIdx), hanja: ganjiHanja(yIdx), stemGod, branchGod, group,
+      text: score >= 0 ? GOD_GROUP_TEXT[group].good : GOD_GROUP_TEXT[group].care,
+      notes, score, stars, samjae: sj, daewoon: activeDw ? activeDw.name : null,
+      relations: { day: withDay, year: withYear },
+    };
+  }
+
+  // ---------- 궁합 (tools/data/gunghap-data.json 규칙) ----------
+  const STEM_CLASH = ["0,6", "1,7", "2,8", "3,9"]; // 갑경·을신·병임·정계
+  const clampTo = (v, { min, max }) => Math.max(min, Math.min(max, v));
+  const byNamePair = (pairs) => pairs.map(([x, y]) => pairKey(branchByName(x), branchByName(y)));
+  const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
+
+  /** 일간 비교: priority 순서대로 보고 처음 맞는 하나만 쓴다. */
+  function dayStemRelation(a, b) {
+    const key = pairKey(a, b);
+    const ea = STEMS[a][2], eb = STEMS[b][2];
+    if (STEM_COMBINE[key]) return "combine";
+    if (STEM_CLASH.includes(key)) return "clash";
+    if (GENERATES[ea] === eb || GENERATES[eb] === ea) return "generate";
+    if (ea === eb) return "same";
+    return "control";
+  }
+
+  /** 두 지지 사이에 성립하는 관계 키 목록(sixCombine, clash, punishment …). */
+  function branchKeys(a, b, rel) {
+    const key = pairKey(a, b);
+    const keys = [];
+    if (SIX_COMBINE.includes(key)) keys.push("sixCombine");
+    if (a !== b && THREE_COMBINE.some((set) => set.includes(a) && set.includes(b))) keys.push("tripleCombine");
+    if (a === b) keys.push("same");
+    if (mod(a - b, 12) === 6) keys.push("clash");
+    const pun = rel.punishment;
+    const punPairs = [...pun.triple.flatMap((t) => byNamePair(t.pairs)), ...byNamePair(pun.mutual.map((m) => m.pair))];
+    const selfPunish = a === b && pun.self.map(branchByName).includes(a); // 진진·오오·유유·해해
+    if (punPairs.includes(key) || selfPunish) keys.push("punishment");
+    if (byNamePair(rel.resentment.pairs).includes(key)) keys.push("resentment");
+    if (byNamePair(rel.harm.pairs).includes(key)) keys.push("harm");
+    if (byNamePair(rel.destruction.pairs).includes(key)) keys.push("destruction");
+    return keys;
+  }
+
+  /** 오행 보완: 양방향으로 채워 주기 + 둘 다 많은 오행은 감점. 결과는 scoreLimit로 자른다. */
+  function elementBalanceScore(ca, cb, rules, names, texts) {
+    const levelOf = (n) => rules.levels.find((l) => n >= l.min && n <= l.max).key;
+    let score = 0;
+    const lines = [];
+    const directions = [[ca, cb, names.b, names.a], [cb, ca, names.a, names.b]]; // [받는 쪽, 주는 쪽, 주는 이름, 받는 이름]
+    for (const [mine, theirs, giver, receiver] of rules.applyBothDirections ? directions : directions.slice(0, 1)) {
+      for (const el of ELEMENTS) {
+        for (const rule of rules.rules.filter((r) => r.partnerMinCount !== undefined)) {
+          if (levelOf(mine[el]) === rule.myLevel && theirs[el] >= rule.partnerMinCount) {
+            score += rule.score;
+            lines.push(fill(texts[rule.key], { giver, receiver, element: el }));
+          }
+        }
+      }
+    }
+    const both = rules.rules.find((r) => r.key === "bothStrong");
+    for (const el of ELEMENTS) {
+      if (both && levelOf(ca[el]) === both.myLevel && levelOf(cb[el]) === both.partnerLevel) {
+        score += both.score;
+        lines.push(fill(texts.bothStrong, { element: el }));
+      }
+    }
+    return { score: clampTo(score, rules.scoreLimit), lines: lines.length ? lines : [texts.none] };
+  }
+
+  /**
+   * 두 사람 궁합. a, b: 네 기둥 index(시주 null 가능), names: {a, b}, g: gunghap-data.json 전체.
+   * 점수 = 기본 + 일간 + 지지(자리 가중치) + 십성(양방향) + 오행 보완, 0~100으로 자른다.
+   */
+  function compatibility(a, b, g, names = { a: "나", b: "상대" }) {
+    const sc = g.scoring;
+    const parts = [];
+
+    const stemKey = dayStemRelation(a.day % 10, b.day % 10);
+    parts.push({
+      part: "일간", relation: `${STEMS[a.day % 10][0]} ↔ ${STEMS[b.day % 10][0]} · ${sc.dayStem.labels[stemKey]}`,
+      score: sc.dayStem.scores[stemKey], text: g.texts.dayStem[stemKey],
+    });
+
+    for (const pos of ["day", "month", "year"]) {
+      const keys = branchKeys(a[pos] % 12, b[pos] % 12, g.branchRelations);
+      const values = keys.map((k) => sc.branch.scores[k]);
+      // 좋은 관계 중 가장 큰 것 하나 + 나쁜 관계 중 가장 큰 감점 하나. 자형(같은 글자)은 same과 punishment 둘 다 들어간다
+      const best = Math.max(0, ...values.filter((v) => v > 0));
+      const worst = Math.min(0, ...values.filter((v) => v < 0));
+      const weight = sc.branch.pillarWeights[pos];
+      const used = keys.filter((k) => sc.branch.scores[k] === best || sc.branch.scores[k] === worst);
+      parts.push({
+        part: { day: "일지", month: "월지", year: "연지(띠)" }[pos],
+        relation: `${BRANCHES[a[pos] % 12][0]} ↔ ${BRANCHES[b[pos] % 12][0]} · ${used.length ? used.map((k) => sc.branch.labels[k].split(" ")[0]).join("·") : "특별한 관계 없음"}`,
+        score: (best + worst) * weight,
+        text: `${g.texts.pillar[pos]} ${used.length ? used.map((k) => g.texts.branch[k]).join(" ") : g.texts.branch.none}`,
+      });
+    }
+
+    const godAB = tenGod(a.day % 10, b.day % 10); // 상대(b)가 나(a)에게 어떤 십성인지
+    const godBA = tenGod(b.day % 10, a.day % 10);
+    parts.push({
+      part: "십성", relation: `${names.b} → ${names.a}: ${godAB} · ${names.a} → ${names.b}: ${godBA}`,
+      score: sc.tenGod.scores[godAB] + sc.tenGod.scores[godBA],
+      text: `${names.a}님에게 ${g.texts.tenGod[godAB]} ${names.b}님에게 ${g.texts.tenGod[godBA]}`,
+    });
+
+    const eb = elementBalanceScore(elementCounts(a), elementCounts(b), g.elementBalance, names, g.texts.elementBalance);
+    parts.push({ part: "오행 보완", relation: "", score: eb.score, text: eb.lines.join(" ") });
+
+    const total = Math.round(clampTo(sc.baseScore + parts.reduce((s, p) => s + p.score, 0), sc.totalLimit));
+    const grade = sc.grades.find((gr) => total >= gr.min && total <= gr.max);
+    return { score: total, grade: grade.name, summary: grade.summary, parts, base: sc.baseScore, counts: { a: elementCounts(a), b: elementCounts(b) } };
+  }
+
   const api = {
     STEMS, BRANCHES, ELEMENTS, HIDDEN, ganjiName, ganjiHanja, ganjiIndex, koreaOffsetHours, jeolTimes,
     lunarToSolar, solarToLunar, tenGod, mainHidden, twelveStage, gongmang, calcPillars, strength, gyeokguk,
     johu, yongsin, elementCounts, sinsal, daewoon, yearGanji, branchByName,
+    branchRelationsAll, samjae, yearFortune, compatibility, dayStemRelation, branchKeys,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SajuCore = api;

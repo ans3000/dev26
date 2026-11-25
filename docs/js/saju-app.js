@@ -9,39 +9,48 @@
   const ORDER = ["hour", "day", "month", "year"]; // 전통 표기는 오른쪽에서 왼쪽: 시 일 월 연
 
   // ---------- 입력 ----------
-  function fillCities() {
-    const select = $("#city");
+  // 두 사람 입력 칸은 id 앞에 붙는 글자(prefix)만 다르다: 나 = "", 상대 = "p-"
+  const field = (prefix, id) => $(`#${prefix}${id}`);
+  const radio = (prefix, name) => document.querySelector(`input[name="${prefix}${name}"]:checked`).value;
+
+  function fillCities(prefix) {
+    const select = field(prefix, "city");
     for (const [name, lon] of Object.entries(D.cities)) select.append(el("option", { value: lon }, `${name} (동경 ${lon}°)`));
     select.append(el("option", { value: "135" }, "기타 / 해외 (보정 없음, 동경 135°)"));
   }
 
-  function readForm() {
-    const unknownTime = $("#unknownTime").checked;
-    const [h, m] = ($("#time").value || "12:00").split(":").map(Number);
+  function readPerson(prefix) {
+    const unknownTime = field(prefix, "unknownTime").checked;
+    const time = field(prefix, "time").value || "12:00";
+    const [h, m] = time.split(":").map(Number);
     return {
-      name: $("#name").value.trim(),
-      gender: document.querySelector("input[name=gender]:checked").value,
-      calendar: document.querySelector("input[name=cal]:checked").value,
-      leap: $("#leap").checked,
-      year: Number($("#year").value), month: Number($("#month").value), day: Number($("#day").value),
-      hour: unknownTime ? null : h, minute: unknownTime ? null : m, unknownTime, time: $("#time").value,
-      longitude: Number($("#city").value), trueSolar: $("#trueSolar").checked, jasiMode: $("#jasiMode").value,
+      name: field(prefix, "name").value.trim(),
+      gender: radio(prefix, "gender"), calendar: radio(prefix, "cal"), leap: field(prefix, "leap").checked,
+      year: Number(field(prefix, "year").value), month: Number(field(prefix, "month").value), day: Number(field(prefix, "day").value),
+      hour: unknownTime ? null : h, minute: unknownTime ? null : m, unknownTime, time,
+      longitude: Number(field(prefix, "city").value),
+      // 계산 옵션은 두 사람이 같이 쓴다
+      trueSolar: $("#trueSolar").checked, jasiMode: $("#jasiMode").value,
     };
   }
 
-  function writeForm(v) {
+  function writePerson(prefix, v) {
     if (!v) return;
-    $("#name").value = v.name || "";
-    document.querySelector(`input[name=gender][value="${v.gender}"]`).checked = true;
-    document.querySelector(`input[name=cal][value="${v.calendar}"]`).checked = true;
-    $("#leap").checked = v.leap; $("#year").value = v.year; $("#month").value = v.month; $("#day").value = v.day;
-    $("#time").value = v.time || "12:00"; $("#unknownTime").checked = v.unknownTime;
-    $("#city").value = String(v.longitude); $("#trueSolar").checked = v.trueSolar; $("#jasiMode").value = v.jasiMode;
+    field(prefix, "name").value = v.name || "";
+    document.querySelector(`input[name="${prefix}gender"][value="${v.gender}"]`).checked = true;
+    document.querySelector(`input[name="${prefix}cal"][value="${v.calendar}"]`).checked = true;
+    field(prefix, "leap").checked = v.leap;
+    field(prefix, "year").value = v.year; field(prefix, "month").value = v.month; field(prefix, "day").value = v.day;
+    field(prefix, "time").value = v.time || "12:00"; field(prefix, "unknownTime").checked = v.unknownTime;
+    field(prefix, "city").value = String(v.longitude);
+    if (!prefix) { $("#trueSolar").checked = v.trueSolar; $("#jasiMode").value = v.jasiMode; }
   }
 
   function syncForm() {
-    $("#leapWrap").classList.toggle("hidden", document.querySelector("input[name=cal]:checked").value !== "lunar");
-    $("#time").disabled = $("#unknownTime").checked;
+    for (const prefix of ["", "p-"]) {
+      field(prefix, "leapWrap").classList.toggle("hidden", radio(prefix, "cal") !== "lunar");
+      field(prefix, "time").disabled = field(prefix, "unknownTime").checked;
+    }
   }
 
   // ---------- 계산 ----------
@@ -179,17 +188,22 @@
     return [el("p", { class: "muted" }, `${dw.direction} · 대운 시작 약 ${dw.startAgeExact.toFixed(1)}세 (출생 후 절입까지 날수 ÷ 3)`), el("div", { class: "daewoon" }, cards)];
   }
 
-  function seunBlock(r) {
-    const year = new Date().getFullYear();
-    const idx = S.yearGanji(year);
-    const dayStem = r.pillars.indexes.day % 10;
-    const stemGod = S.tenGod(dayStem, idx % 10);
-    const branchGod = S.tenGod(dayStem, S.mainHidden(idx % 12));
-    return [
-      el("p", {}, el("b", {}, `${year}년 ${S.ganjiName(idx)}(${S.ganjiHanja(idx)})년`), ` — 천간 ${stemGod}, 지지 ${branchGod}`),
-      el("p", {}, `${stemGod}: ${D.tenGods[stemGod].meaning}. 좋게 쓰면 ${D.tenGods[stemGod].positive}, 넘치면 ${D.tenGods[stemGod].negative}.`),
-      el("p", { class: "muted" }, "세운은 입춘(2월 4일 무렵)부터 바뀝니다."),
-    ];
+  /** 올해 · 내년 · 내후년 운세 카드. */
+  function yearsBlock(r) {
+    const thisYear = new Date().getFullYear();
+    const cards = [0, 1, 2].map((offset) => {
+      const f = S.yearFortune(r.pillars.indexes, thisYear + offset, r.ys.element, r.daewoon);
+      const label = ["올해", "내년", "내후년"][offset];
+      return el("div", { class: `year-card${offset === 0 ? " now" : ""}` },
+        el("h3", {}, `${label} · ${f.year}년 ${f.name}(${f.hanja})`),
+        el("div", { class: "stars", title: `흐름 점수 ${f.score}` }, "★".repeat(f.stars) + "☆".repeat(5 - f.stars)),
+        el("p", { style: "margin:.3rem 0" }, el("b", {}, `${f.stemGod} · ${f.branchGod}`), ` — ${f.text}`),
+        el("p", { class: "muted", style: "margin:0" }, `${D.tenGods[f.stemGod].meaning}`),
+        el("ul", {}, (f.notes.length ? f.notes : ["큰 충돌 없이 무난한 흐름"]).map((n) => el("li", {}, n))),
+        el("p", { class: "muted", style: "margin:.4rem 0 0;font-size:.82rem" }, `${f.daewoon ? `대운 ${f.daewoon} 안에서 · ` : ""}${f.samjae ? `${f.samjae} · ` : ""}입춘(2월 4일 무렵)부터 바뀝니다`));
+    });
+    return [el("div", { class: "year-cards" }, cards),
+      el("p", { class: "muted" }, "별점은 그해 오행과 용신, 일지와의 합·충·형, 삼재를 단순 합산한 흐름 참고용입니다.")];
   }
 
   function luckyBlock(r) {
@@ -212,24 +226,76 @@
       section("신살", ...sinsalList(r)),
       section("신강·신약 · 격국 · 용신", ...strengthBlock(r)),
       section("대운 흐름", ...daewoonBlock(r)),
-      section("올해 세운", ...seunBlock(r)),
+      section("올해 · 내년 · 내후년 운세", ...yearsBlock(r)),
       section("행운의 색 · 방향 · 숫자", ...luckyBlock(r)),
       el("p", { class: "muted" }, D.disclaimer));
   }
 
+  // ---------- 궁합 ----------
+  function renderCompat(me, partner) {
+    const names = { a: me.input.name || "나", b: partner.input.name || "상대" };
+    const c = S.compatibility(me.pillars.indexes, partner.pillars.indexes, D.gunghap, names);
+    const pillarsText = (r) => ORDER.filter((p) => r.pillars.indexes[p] !== null).reverse()
+      .map((p) => S.ganjiName(r.pillars.indexes[p])).join(" ");
+    const thisYear = new Date().getFullYear();
+    const together = [0, 1].map((offset) => {
+      const year = thisYear + offset;
+      const fa = S.yearFortune(me.pillars.indexes, year, me.ys.element, me.daewoon);
+      const fb = S.yearFortune(partner.pillars.indexes, year, partner.ys.element, partner.daewoon);
+      return el("p", {}, el("b", {}, `${year}년 ${fa.name}`), ` — ${names.a}: ${fa.stemGod}(${"★".repeat(fa.stars)}) · ${names.b}: ${fb.stemGod}(${"★".repeat(fb.stars)})`);
+    });
+    $("#report").replaceChildren(
+      section(`${names.a} ♥ ${names.b} 궁합`,
+        el("div", { class: "compat-score" },
+          el("div", { class: "compat-ring", style: `--p:${c.score}` }, el("b", {}, c.score)),
+          el("div", {}, el("h2", { style: "margin:0" }, c.grade), el("p", {}, c.summary),
+            el("p", { class: "muted" }, `${names.a}: ${pillarsText(me)} · ${names.b}: ${pillarsText(partner)}`)))),
+      section("항목별 풀이", el("p", { class: "muted" }, `기본 ${c.base}점에서 더하고 뺍니다.`),
+        ...c.parts.map((part) => el("div", { class: `compat-part ${part.score > 0 ? "plus" : part.score < 0 ? "minus" : ""}` },
+          el("span", { class: "pt" }, `${part.score > 0 ? "+" : ""}${Math.round(part.score * 10) / 10}`),
+          el("b", {}, part.part), part.relation ? el("span", { class: "muted" }, ` ${part.relation}`) : null,
+          el("p", { style: "margin:.2rem 0 0" }, part.text)))),
+      section("두 사람 오행", ...S.ELEMENTS.map((e) => el("div", { class: "bar-row", style: "grid-template-columns:2.5rem 1fr 1fr" },
+        el("b", {}, e), el("span", {}, `${names.a} ${"●".repeat(c.counts.a[e]) || "-"}`), el("span", {}, `${names.b} ${"●".repeat(c.counts.b[e]) || "-"}`)))),
+      section("올해 · 내년 두 사람 흐름", ...together),
+      el("p", { class: "muted" }, D.gunghap.texts.disclaimer));
+  }
+
   // ---------- 시작 ----------
-  fillCities();
-  writeForm(store.get(SAVE_KEY, null));
+  let mode = location.hash === "#compat" ? "compat" : "saju";
+  function setMode(next) {
+    mode = next;
+    document.querySelectorAll("#sajuTabs button").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    $("#partnerBox").classList.toggle("hidden", mode !== "compat");
+    $("#formTitle").textContent = mode === "compat" ? "내 출생 정보" : "출생 정보";
+    $("#submitBtn").textContent = mode === "compat" ? "궁합 보기" : "사주 보기";
+    history.replaceState(null, "", mode === "compat" ? "#compat" : "#");
+  }
+
+  fillCities("");
+  fillCities("p-");
+  writePerson("", store.get(SAVE_KEY, null));
+  writePerson("p-", store.get(`${SAVE_KEY}-partner`, null));
   syncForm();
+  setMode(mode);
+  document.querySelectorAll("#sajuTabs button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("#sajuForm").addEventListener("change", syncForm);
   $("#sajuForm").addEventListener("submit", (e) => {
     e.preventDefault();
     $("#formError").textContent = "";
-    const input = readForm();
     try {
-      const result = analyze(input);
-      store.set(SAVE_KEY, input);
-      renderReport(result);
+      const meInput = readPerson("");
+      const me = analyze(meInput);
+      store.set(SAVE_KEY, meInput);
+      if (mode === "compat") {
+        const partnerInput = readPerson("p-");
+        let partner;
+        try { partner = analyze(partnerInput); } catch (err) { throw new Error(`상대: ${err.message}`); }
+        store.set(`${SAVE_KEY}-partner`, partnerInput);
+        renderCompat(me, partner);
+      } else {
+        renderReport(me);
+      }
       if (window.innerWidth < 860) $("#report").scrollIntoView({ behavior: "smooth" });
     } catch (err) {
       $("#formError").textContent = err.message;

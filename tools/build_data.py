@@ -75,7 +75,11 @@ def build_saju(src: Path):
         "sinsalText": interp["sinsal"],
         "gyeokgukMeaning": extra["gyeokguk"]["meaning"],
         "sinsalRules": load("saju_relations_sinsal.json")["sinsal"],
+        "relationText": interp["relations"],
+        "samjaeTable": extra["samjae"]["table"],
         "disclaimer": interp["meta"]["disclaimer"],
+        # 궁합 규칙·점수·문구. 숫자를 바꾸면 사이트 궁합 점수도 바뀐다(tools/data/gunghap-data.json)
+        "gunghap": json.loads((Path(__file__).parent / "data" / "gunghap-data.json").read_text(encoding="utf-8")),
     }
     write_js("saju.js", "SAJU_DATA", data)
 

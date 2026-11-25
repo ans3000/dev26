@@ -18,7 +18,7 @@ docs/
              draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 9개) draw-parse.js(txt/csv/xlsx)
   data/      operators.js, saju.js  ← tools/build_data.py 가 만든다
   images/ops/ 오퍼레이터 아이콘
-tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성)
+tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성), data/gunghap-data.json(궁합 규칙·점수·문구)
 tests/       node:test (node --test tests/*.test.js)
 ```
 
@@ -31,6 +31,7 @@ python tools/build_data.py <arknights_operators 폴더> <saju-data 폴더>
 ## 메모
 - 헤드헌팅: 6★2%·5★8%·4★50%·3★40%, 50회 이후 회당 +2%, 첫 10회 5★ 보장, 일반 150/300회 픽업 보장, 한정 35/35/30(이전 한정 5배)·300회 교환.
   풀은 글로벌 3~6★에서 콜라보·한정을 뺀 목록이라, 배포·상점 전용 오퍼레이터가 섞일 수 있다.
+- 궁합 점수를 바꾸려면 tools/data/gunghap-data.json의 숫자·문구를 고치고 build_data.py를 다시 돌린다.
 - 사주: 파이썬 참조 구현(saju_calc.py, analysis.py)과 400개 시각에서 결과가 같은지 테스트한다.
 - 핀볼 맵 추가: draw-pinball-maps.js의 MAPS에 build()를 하나 더 넣는다. tests/pinball.test.js가 '끝까지 도착하는지'를 자동으로 검사한다.
 - xlsx는 브라우저 내장 DecompressionStream으로 직접 푼다. 옛 .xls는 지원하지 않는다.
