@@ -10,20 +10,22 @@
   let includeCn = Boolean(savedAll.includeCn);
   // 중국 선행 포함 여부에 따라 풀이 달라지므로 다시 만들 수 있게 let으로 둔다
   let POOL = G.groupByRarity(G.standardPool(OPS, { includeCn }));
-  const SERIES = { festival: "페스티벌(춘절)", celebration: "셀레브레이션", carnival: "카니발(여름)" };
-  const limitedOf = (series) => OPS.filter((op) => op.limited === series && (includeCn || op.server === "global"));
+  // 화면에서는 시리즈를 고르지 않는다. 한정 전체에서 고르고, '같은 시리즈 이전 한정 5배' 규칙에 쓸 시리즈는 고른 오퍼레이터에서 알아낸다
+  const allLimited = () => OPS.filter((op) => op.limited && (includeCn || op.server === "global"));
+  const limitedOf = (series) => allLimited().filter((op) => op.limited === series);
 
   const byName = (a, b) => a.ko.localeCompare(b.ko, "ko");
   const randomIds = (list, n) => shuffle(list).slice(0, n).map((op) => op.id);
 
-  function randomBanner(type, series = "festival") {
+  function randomBanner(type) {
     if (type === "standard") return { type, rateUp6: randomIds(POOL[6], 2), rateUp5: randomIds(POOL[5], 3) };
-    const limited = limitedOf(series);
-    return withPrevious({ type, series, rateUpLimited: limited[randomInt(limited.length)].id, rateUp6: randomIds(POOL[6], 1)[0], rateUp5: randomIds(POOL[5], 1) });
+    const limited = allLimited();
+    return withPrevious({ type, rateUpLimited: limited[randomInt(limited.length)].id, rateUp6: randomIds(POOL[6], 1)[0], rateUp5: randomIds(POOL[5], 1) });
   }
   /** 같은 시리즈의 다른 한정은 '이전 한정'으로 5배 가중치를 받는다. */
   function withPrevious(banner) {
-    return { ...banner, previousLimited: limitedOf(banner.series).map((op) => op.id).filter((id) => id !== banner.rateUpLimited) };
+    const series = OP_BY_ID.get(banner.rateUpLimited).limited;
+    return { ...banner, series, previousLimited: limitedOf(series).map((op) => op.id).filter((id) => id !== banner.rateUpLimited) };
   }
 
   const saved = savedAll;
@@ -50,7 +52,7 @@
     const b = banner();
     $("#banner").classList.toggle("limited", b.type === "limited");
     $("#bannerTitle").replaceChildren(
-      b.type === "standard" ? "일반 헤드헌팅" : `한정 헤드헌팅 · ${SERIES[b.series]}`,
+      b.type === "standard" ? "일반 헤드헌팅" : "한정 헤드헌팅",
       el("small", {}, b.type === "standard"
         ? "픽업 6★ 2명이 6★의 50% · 픽업 5★ 3명이 5★의 50% · 150회 픽업 보장"
         : "픽업 6★ 2명이 각 35% · 이전 한정 5배 · 300회 교환"));
@@ -98,15 +100,13 @@
     const body = $("#setupBody");
     const apply = (next) => { setBanner(next); };
     const label = (text) => el("div", { class: "muted", style: "margin-top:.5rem" }, text);
-    const parts = [el("button", { class: "btn small gold", type: "button", onclick() { apply(randomBanner(b.type, b.series)); } }, "랜덤 배너")];
+    const parts = [el("button", { class: "btn small gold", type: "button", onclick() { apply(randomBanner(b.type)); } }, "랜덤 배너")];
     if (b.type === "standard") {
       b.rateUp6.forEach((id, i) => parts.push(label(`픽업 6★ ${i + 1}`), selectFor(POOL[6], id, (v) => { const ids = b.rateUp6.slice(); ids[i] = v; apply({ ...b, rateUp6: ids }); })));
       b.rateUp5.forEach((id, i) => parts.push(label(`픽업 5★ ${i + 1}`), selectFor(POOL[5], id, (v) => { const ids = b.rateUp5.slice(); ids[i] = v; apply({ ...b, rateUp5: ids }); })));
     } else {
-      const seriesSelect = el("select", { style: "width:100%" }, Object.entries(SERIES).map(([k, v]) => el("option", { value: k, selected: k === b.series }, v)));
-      seriesSelect.addEventListener("change", () => apply(randomBanner("limited", seriesSelect.value)));
-      parts.push(label("시리즈"), seriesSelect,
-        label("픽업 한정 6★"), selectFor(limitedOf(b.series), b.rateUpLimited, (v) => apply(withPrevious({ ...b, rateUpLimited: v }))),
+      parts.push(
+        label("픽업 한정 6★"), selectFor(allLimited(), b.rateUpLimited, (v) => apply(withPrevious({ ...b, rateUpLimited: v }))),
         label("픽업 일반 6★"), selectFor(POOL[6], b.rateUp6, (v) => apply({ ...b, rateUp6: v })),
         label("픽업 5★"), selectFor(POOL[5], b.rateUp5[0], (v) => apply({ ...b, rateUp5: [v] })));
     }
@@ -144,7 +144,7 @@
     for (const type of ["standard", "limited"]) {
       const b = state.banners[type];
       if (!bannerIsValid(b)) {
-        state.banners[type] = randomBanner(type, b.series);
+        state.banners[type] = randomBanner(type);
         state.counters[type] = G.resetForNewBanner(state.counters[type], type === "standard");
       } else if (type === "limited") state.banners[type] = withPrevious(b); // 이전 한정 목록도 다시 계산
     }
@@ -211,7 +211,7 @@
   }
 
   // 저장된 배너가 지금 풀과 안 맞으면(설정을 바꾼 뒤 등) 새로 만든다
-  for (const type of ["standard", "limited"]) if (!bannerIsValid(state.banners[type])) state.banners[type] = randomBanner(type, state.banners[type].series);
+  for (const type of ["standard", "limited"]) if (!bannerIsValid(state.banners[type])) state.banners[type] = randomBanner(type);
 
   bindEvents();
   renderRules();
