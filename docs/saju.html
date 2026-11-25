@@ -1,149 +1,289 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>사주 보기 — 사주 원국 · 오행 · 대운 | LAB26</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/saju.css">
-  <script src="js/common.js"></script>
-</head>
-<body>
-  <main>
-    <div class="page-title">
-      <h1>사주 보기</h1>
-      <p class="muted">생년월일시로 사주팔자 원국, 오행, 십신, 신살, 대운, 올해·내년·내후년 운세와 궁합을 봅니다. 오락·참고용입니다.</p>
-    </div>
-    <div class="tabs" id="sajuTabs">
-      <button type="button" data-mode="saju">내 사주</button>
-      <button type="button" data-mode="compat">궁합</button>
-      <button type="button" data-mode="vtuber">버튜버 · 캐릭터</button>
-    </div>
-    <div class="grid-2">
-      <form class="panel" id="sajuForm" autocomplete="off">
-        <h2 id="formTitle">출생 정보</h2>
-        <div class="form-grid">
-          <label>이름(선택)<input type="text" id="name" maxlength="20" placeholder="홍길동"></label>
-          <div>성별
-            <div class="row">
-              <label class="inline"><input type="radio" name="gender" value="남" checked> 남</label>
-              <label class="inline"><input type="radio" name="gender" value="여"> 여</label>
-            </div>
-          </div>
-          <div>달력
-            <div class="row">
-              <label class="inline"><input type="radio" name="cal" value="solar" checked> 양력</label>
-              <label class="inline"><input type="radio" name="cal" value="lunar"> 음력</label>
-              <label class="inline" id="leapWrap"><input type="checkbox" id="leap"> 윤달</label>
-            </div>
-          </div>
-          <div class="row">
-            <label>년<input type="number" id="year" min="1901" max="2099" value="1995" style="width:90px"></label>
-            <label>월<input type="number" id="month" min="1" max="12" value="5" style="width:70px"></label>
-            <label>일<input type="number" id="day" min="1" max="31" value="15" style="width:70px"></label>
-          </div>
-          <div class="row">
-            <label>태어난 시각<input type="time" id="time" value="09:30"></label>
-            <label class="inline"><input type="checkbox" id="unknownTime"> 시간 모름</label>
-          </div>
-          <label>태어난 곳
-            <select id="city"></select>
-          </label>
-        </div>
-        <details class="fold" style="margin-top:.6rem">
-          <summary>계산 옵션</summary>
-          <div class="fold-body">
-            <label class="inline"><input type="checkbox" id="trueSolar" checked> 진태양시(경도) 보정 — 서울은 약 32분 늦춰 봅니다</label>
-            <div style="margin-top:.4rem">자시(23~01시) 처리
-              <select id="jasiMode">
-                <option value="tong">통자시: 23시부터 다음 날(가장 흔함)</option>
-                <option value="ya">야자시: 자정에 날짜 변경</option>
-              </select>
-            </div>
-            <p class="muted">서머타임(1948~1960, 1987~1988)과 옛 표준시(1954~1961, UTC+8:30)는 자동 반영됩니다.</p>
-          </div>
-        </details>
-        <div id="partnerBox" class="hidden" style="margin-top:1rem;border-top:1px dashed var(--line);padding-top:1rem">
-          <h2>상대 출생 정보</h2>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>사주 보기 — 사주 원국 · 오행 · 대운 | LAB26</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/saju.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="page-title">
+        <h1>사주 보기</h1>
+        <p class="muted">
+          생년월일시로 사주팔자 원국, 오행, 십신, 신살, 대운, 올해·내년·내후년 운세와 궁합을 봅니다.
+          오락·참고용입니다.
+        </p>
+      </div>
+      <div class="tabs" id="sajuTabs">
+        <button type="button" data-mode="saju">내 사주</button>
+        <button type="button" data-mode="compat">궁합</button>
+        <button type="button" data-mode="vtuber">버튜버 · 캐릭터</button>
+      </div>
+      <div class="grid-2">
+        <form class="panel" id="sajuForm" autocomplete="off">
+          <h2 id="formTitle">출생 정보</h2>
           <div class="form-grid">
-            <label>이름(선택)<input type="text" id="p-name" maxlength="20" placeholder="상대"></label>
-            <div>성별
+            <label
+              >이름(선택)<input type="text" id="name" maxlength="20" placeholder="홍길동"
+            /></label>
+            <div>
+              성별
               <div class="row">
-                <label class="inline"><input type="radio" name="p-gender" value="남"> 남</label>
-                <label class="inline"><input type="radio" name="p-gender" value="여" checked> 여</label>
+                <label class="inline"
+                  ><input type="radio" name="gender" value="남" checked /> 남</label
+                >
+                <label class="inline"><input type="radio" name="gender" value="여" /> 여</label>
               </div>
             </div>
-            <div>달력
+            <div>
+              달력
               <div class="row">
-                <label class="inline"><input type="radio" name="p-cal" value="solar" checked> 양력</label>
-                <label class="inline"><input type="radio" name="p-cal" value="lunar"> 음력</label>
-                <label class="inline" id="p-leapWrap"><input type="checkbox" id="p-leap"> 윤달</label>
+                <label class="inline"
+                  ><input type="radio" name="cal" value="solar" checked /> 양력</label
+                >
+                <label class="inline"><input type="radio" name="cal" value="lunar" /> 음력</label>
+                <label class="inline" id="leapWrap"><input type="checkbox" id="leap" /> 윤달</label>
               </div>
             </div>
             <div class="row">
-              <label>년<input type="number" id="p-year" min="1901" max="2099" value="1996" style="width:90px"></label>
-              <label>월<input type="number" id="p-month" min="1" max="12" value="8" style="width:70px"></label>
-              <label>일<input type="number" id="p-day" min="1" max="31" value="20" style="width:70px"></label>
+              <label
+                >년<input
+                  type="number"
+                  id="year"
+                  min="1901"
+                  max="2099"
+                  value="1995"
+                  style="width: 90px"
+              /></label>
+              <label
+                >월<input type="number" id="month" min="1" max="12" value="5" style="width: 70px"
+              /></label>
+              <label
+                >일<input type="number" id="day" min="1" max="31" value="15" style="width: 70px"
+              /></label>
             </div>
             <div class="row">
-              <label>태어난 시각<input type="time" id="p-time" value="12:00"></label>
-              <label class="inline"><input type="checkbox" id="p-unknownTime" checked> 시간 모름</label>
+              <label>태어난 시각<input type="time" id="time" value="09:30" /></label>
+              <label class="inline"><input type="checkbox" id="unknownTime" /> 시간 모름</label>
             </div>
-            <label>태어난 곳
-              <select id="p-city"></select>
+            <label
+              >태어난 곳
+              <select id="city"></select>
             </label>
           </div>
-        </div>
-        <button class="btn primary big" type="submit" id="submitBtn" style="width:100%;margin-top:.8rem">사주 보기</button>
-        <p class="muted" id="formError" role="alert"></p>
-      </form>
-      <form class="panel hidden" id="vtForm" autocomplete="off">
-        <h2>캐릭터 정보</h2>
-        <p class="muted">공식 프로필·설정에 나온 정보만 넣어 주세요. 캐릭터 뒤의 실제 인물 정보는 받지 않습니다.</p>
-        <div class="form-grid">
-          <label>캐릭터 이름<input type="text" id="vt-name" maxlength="30" required placeholder="예: 루미나"></label>
-          <label>보는 방식
-            <select id="vt-mode">
-              <option value="character">설정 사주 — 설정 생일·나이로 성격 보기</option>
-              <option value="hybrid">하이브리드 — 생일 + 시주는 데뷔 방송 시각</option>
-              <option value="debut">데뷔 사주 — 첫 방송 순간 = 채널의 탄생</option>
-            </select>
-          </label>
-          <div class="row vt-birth">
-            <label>설정 생일 월<input type="number" id="vt-month" min="1" max="12" placeholder="월" style="width:70px"></label>
-            <label>일<input type="number" id="vt-day" min="1" max="31" placeholder="일" style="width:70px"></label>
-            <label>시각(선택)<input type="time" id="vt-time"></label>
+          <details class="fold" style="margin-top: 0.6rem">
+            <summary>계산 옵션</summary>
+            <div class="fold-body">
+              <label class="inline"
+                ><input type="checkbox" id="trueSolar" checked /> 진태양시(경도) 보정 — 서울은 약
+                32분 늦춰 봅니다</label
+              >
+              <div style="margin-top: 0.4rem">
+                자시(23~01시) 처리
+                <select id="jasiMode">
+                  <option value="tong">통자시: 23시부터 다음 날(가장 흔함)</option>
+                  <option value="ya">야자시: 자정에 날짜 변경</option>
+                </select>
+              </div>
+              <p class="muted">
+                서머타임(1948~1960, 1987~1988)과 옛 표준시(1954~1961, UTC+8:30)는 자동 반영됩니다.
+              </p>
+            </div>
+          </details>
+          <div
+            id="partnerBox"
+            class="hidden"
+            style="margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 1rem"
+          >
+            <h2>상대 출생 정보</h2>
+            <div class="form-grid">
+              <label
+                >이름(선택)<input type="text" id="p-name" maxlength="20" placeholder="상대"
+              /></label>
+              <div>
+                성별
+                <div class="row">
+                  <label class="inline"><input type="radio" name="p-gender" value="남" /> 남</label>
+                  <label class="inline"
+                    ><input type="radio" name="p-gender" value="여" checked /> 여</label
+                  >
+                </div>
+              </div>
+              <div>
+                달력
+                <div class="row">
+                  <label class="inline"
+                    ><input type="radio" name="p-cal" value="solar" checked /> 양력</label
+                  >
+                  <label class="inline"
+                    ><input type="radio" name="p-cal" value="lunar" /> 음력</label
+                  >
+                  <label class="inline" id="p-leapWrap"
+                    ><input type="checkbox" id="p-leap" /> 윤달</label
+                  >
+                </div>
+              </div>
+              <div class="row">
+                <label
+                  >년<input
+                    type="number"
+                    id="p-year"
+                    min="1901"
+                    max="2099"
+                    value="1996"
+                    style="width: 90px"
+                /></label>
+                <label
+                  >월<input
+                    type="number"
+                    id="p-month"
+                    min="1"
+                    max="12"
+                    value="8"
+                    style="width: 70px"
+                /></label>
+                <label
+                  >일<input
+                    type="number"
+                    id="p-day"
+                    min="1"
+                    max="31"
+                    value="20"
+                    style="width: 70px"
+                /></label>
+              </div>
+              <div class="row">
+                <label>태어난 시각<input type="time" id="p-time" value="12:00" /></label>
+                <label class="inline"
+                  ><input type="checkbox" id="p-unknownTime" checked /> 시간 모름</label
+                >
+              </div>
+              <label
+                >태어난 곳
+                <select id="p-city"></select>
+              </label>
+            </div>
           </div>
-          <div class="row vt-birth">
-            <label>설정 출생 연도<input type="number" id="vt-year" min="1901" max="2099" placeholder="모르면 비움" style="width:120px"></label>
-            <label>또는 설정 나이<input type="number" id="vt-age" step="1" placeholder="예: 17, -200, 4500000000" style="width:170px" title="-200(미래에서 옴)부터 지구 나이(약 45억)까지"></label>
-            <label class="inline"><input type="checkbox" id="vt-ageFixed"> 나이 고정형(영원한 17세)</label>
+          <button
+            class="btn primary big"
+            type="submit"
+            id="submitBtn"
+            style="width: 100%; margin-top: 0.8rem"
+          >
+            사주 보기
+          </button>
+          <p class="muted" id="formError" role="alert"></p>
+        </form>
+        <form class="panel hidden" id="vtForm" autocomplete="off">
+          <h2>캐릭터 정보</h2>
+          <p class="muted">
+            공식 프로필·설정에 나온 정보만 넣어 주세요. 캐릭터 뒤의 실제 인물 정보는 받지 않습니다.
+          </p>
+          <div class="form-grid">
+            <label
+              >캐릭터 이름<input
+                type="text"
+                id="vt-name"
+                maxlength="30"
+                required
+                placeholder="예: 루미나"
+            /></label>
+            <label
+              >보는 방식
+              <select id="vt-mode">
+                <option value="character">설정 생일·나이로 성격 보기</option>
+                <option value="hybrid">하이브리드 — 생일 + 시주는 데뷔 방송 시각</option>
+                <option value="debut">데뷔 사주 — 첫 방송 순간 = 채널의 탄생</option>
+              </select>
+            </label>
+            <div class="row vt-birth">
+              <label
+                >설정 생일 월<input
+                  type="number"
+                  id="vt-month"
+                  min="1"
+                  max="12"
+                  placeholder="월"
+                  style="width: 70px"
+              /></label>
+              <label
+                >일<input
+                  type="number"
+                  id="vt-day"
+                  min="1"
+                  max="31"
+                  placeholder="일"
+                  style="width: 70px"
+              /></label>
+              <label>시각(선택)<input type="time" id="vt-time" /></label>
+            </div>
+            <div class="row vt-birth">
+              <label
+                >출생 연도<input
+                  type="number"
+                  id="vt-year"
+                  min="1901"
+                  max="2099"
+                  placeholder="모르면 비움"
+                  style="width: 120px"
+              /></label>
+              <label
+                >설정 나이<input
+                  type="number"
+                  id="vt-age"
+                  step="1"
+                  placeholder="예: 17, -200, 4500000000"
+                  style="width: 170px"
+                  title="-200(미래에서 옴)부터 지구 나이(약 45억)까지"
+              /></label>
+              <label class="inline"
+                ><input type="checkbox" id="vt-ageFixed" /> 나이 고정형(영원한 17세)</label
+              >
+            </div>
+            <div class="row">
+              <label>데뷔(첫 방송) 날짜<input type="date" id="vt-debutDate" /></label>
+              <label>시각<input type="time" id="vt-debutTime" value="20:00" /></label>
+            </div>
+            <label
+              >대운 방향 기준
+              <select id="vt-gender">
+                <option value="남">남</option>
+                <option value="여">여</option>
+                <option value="순행">무성·기타 — 순행</option>
+                <option value="역행">무성·기타 — 역행</option>
+              </select>
+            </label>
+            <label>종족<select id="vt-species"></select></label>
+            <div>
+              테마색 (여러 개)
+              <div class="chips" id="vt-colors" style="margin-top: 0.3rem"></div>
+            </div>
+            <label class="inline"
+              ><input type="checkbox" id="vt-flavor" checked /> 종족·테마색 연출 보정(원국에는 안
+              넣음)</label
+            >
+            <label class="inline"
+              ><input type="checkbox" id="vt-fan" checked /> '내 사주' 탭 정보로 팬 궁합도
+              보기</label
+            >
           </div>
-          <div class="row">
-            <label>데뷔(첫 방송) 날짜<input type="date" id="vt-debutDate"></label>
-            <label>시각<input type="time" id="vt-debutTime" value="20:00"></label>
-          </div>
-          <label>대운 방향 기준
-            <select id="vt-gender">
-              <option value="남">남</option><option value="여">여</option>
-              <option value="순행">무성·기타 — 순행</option><option value="역행">무성·기타 — 역행</option>
-            </select>
-          </label>
-          <label>종족<select id="vt-species"></select></label>
-          <div>테마색 (여러 개)<div class="chips" id="vt-colors" style="margin-top:.3rem"></div></div>
-          <label class="inline"><input type="checkbox" id="vt-flavor" checked> 종족·테마색 연출 보정(원국에는 안 넣음)</label>
-          <label class="inline"><input type="checkbox" id="vt-fan" checked> '내 사주' 탭 정보로 팬 궁합도 보기</label>
-        </div>
-        <button class="btn primary big" type="submit" style="width:100%;margin-top:.8rem">캐릭터 사주 보기</button>
-        <p class="muted" id="vtError" role="alert"></p>
-      </form>
-      <section id="report"><div class="panel muted">왼쪽에 출생 정보를 넣고 '사주 보기'를 누르세요.</div></section>
-    </div>
-  </main>
-  <script src="data/saju.js"></script>
-  <script src="js/saju-core.js"></script>
-  <script src="js/saju-app.js"></script>
-  <script src="js/vtuber-core.js"></script>
-  <script src="js/vtuber-app.js"></script>
-</body>
+          <button class="btn primary big" type="submit" style="width: 100%; margin-top: 0.8rem">
+            캐릭터 사주 보기
+          </button>
+          <p class="muted" id="vtError" role="alert"></p>
+        </form>
+        <section id="report">
+          <div class="panel muted">왼쪽에 출생 정보를 넣고 '사주 보기'를 누르세요.</div>
+        </section>
+      </div>
+    </main>
+    <script src="data/saju.js"></script>
+    <script src="js/saju-core.js"></script>
+    <script src="js/saju-app.js"></script>
+    <script src="js/vtuber-core.js"></script>
+    <script src="js/vtuber-app.js"></script>
+  </body>
 </html>
