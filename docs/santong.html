@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>산통점 — 주역 64괘 · 가챠점 | LAB26</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/santong.css" />
+    <script src="js/common.js"></script>
+    <script src="js/snapshot.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="page-title">
+        <h1>산통점</h1>
+        <p class="muted">
+          산통을 흔들어 산가지 세 개를 뽑아 주역 64괘 중 하나와 변하는 효를 얻습니다. 가챠점은 같은
+          점괘를 오늘 뽑기를 돌릴지로 풀어 줍니다. 재미로 봐 주세요.
+        </p>
+      </div>
+
+      <div class="tabs" id="modeTabs">
+        <button type="button" data-mode="santong">산통점</button>
+        <button type="button" data-mode="gacha">가챠점</button>
+      </div>
+
+      <section class="panel st-stage">
+        <button class="st-box" type="button" id="drawBtn" aria-label="산통 흔들어 점치기">
+          <span class="st-sticks" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="st-body" aria-hidden="true"></span>
+        </button>
+        <ol class="st-draws" id="draws" aria-live="polite"></ol>
+        <p class="muted" id="drawHint">산통을 눌러 점을 치세요.</p>
+      </section>
+
+      <section id="result"></section>
+    </main>
+    <script src="data/santong.js"></script>
+    <script src="js/santong-core.js"></script>
+    <script src="js/santong-app.js"></script>
+  </body>
+</html>

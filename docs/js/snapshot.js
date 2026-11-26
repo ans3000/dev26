@@ -59,12 +59,12 @@
     const cs = getComputedStyle(src);
     const parentCs = src.parentElement ? getComputedStyle(src.parentElement) : null;
     dst.setAttribute("style", styleText(cs, defaultStyle(src.tagName.toLowerCase()), parentCs) + "animation:none;transition:none;");
+    let id = null; // ::before와 ::after가 같은 표시(data-snap)를 함께 쓴다
     for (const pseudo of ["::before", "::after"]) {
       const ps = getComputedStyle(src, pseudo);
       const content = ps.getPropertyValue("content");
       if (!content || content === "none" || content === "normal") continue;
-      const id = `s${counter.n++}`;
-      dst.setAttribute("data-snap", id);
+      if (!id) { id = `s${counter.n++}`; dst.setAttribute("data-snap", id); }
       pseudoRules.push(`[data-snap="${id}"]${pseudo}{${styleText(ps, defaultStyle("span"), null)}content:${content};}`);
     }
     if (src.tagName === "CANVAS") {

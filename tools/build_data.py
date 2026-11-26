@@ -3,6 +3,7 @@
 file:// 로 열어도 동작하도록 fetch 대신 <script>로 읽는 data/*.js 를 만든다.
 사용법: python tools/build_data.py <operators 폴더> <saju-data 폴더> [<tarot_data 폴더>]
       python tools/build_data.py omikuji   ← 오미쿠지만(tools/data/omikuji.json → docs/data/omikuji.js)
+      python tools/build_data.py santong   ← 산통점만(tools/data/santong.json → docs/data/santong.js)
 """
 import json
 import shutil
@@ -116,11 +117,36 @@ def build_omikuji():
     return len(data["levels"])
 
 
+def build_santong():
+    """산통점(주역 64괘·384효). 상괘·하괘 조합 64개와 변괘가 맞는지 확인하고 내보낸다."""
+    data = json.loads((Path(__file__).parent / "data" / "santong.json").read_text(encoding="utf-8"))
+    data.pop("method", None)  # 점치는 방법 설명은 화면 문구로 대신한다
+    hexes = {h["number"]: h for h in data["hexagrams"]}
+    trig = {t["number"]: t for t in data["trigrams"]}
+    assert len(hexes) == 64 and len(data["lookup"]) == 64, "64괘·조합 64개가 아닙니다"
+    for key, num in data["lookup"].items():
+        up, low = map(int, key.split("-"))
+        h = hexes[num]
+        assert (h["upperTrigram"], h["lowerTrigram"]) == (up, low), f"lookup {key} → {num} 불일치"
+        assert h["lines"] == trig[low]["lines"] + trig[up]["lines"], f"{num}괘 효 모양 불일치"
+        assert len(h["changingLines"]) == 6
+        for line in h["changingLines"]:
+            changed = hexes[line["changedHexagram"]]["lines"]
+            diff = [i for i in range(6) if changed[i] != h["lines"][i]]
+            assert diff == [line["position"] - 1], f"{num}괘 {line['position']}효 변괘 불일치"
+    write_js("santong.js", "SANTONG_DATA", data)
+    return len(hexes)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["santong"]:
+        print("santong:", build_santong())
+        sys.exit(0)
     if sys.argv[1:] == ["omikuji"]:
         print("omikuji:", build_omikuji())
         sys.exit(0)
     print("omikuji:", build_omikuji())
+    print("santong:", build_santong())
     ops_dir, saju_dir = Path(sys.argv[1]), Path(sys.argv[2])
     print("operators:", build_operators(ops_dir))
     build_saju(saju_dir)

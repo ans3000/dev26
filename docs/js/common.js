@@ -91,6 +91,7 @@
     ["saju.html", "사주"],
     ["tarot.html", "타로"],
     ["omikuji.html", "오미쿠지"],
+    ["santong.html", "산통점"],
     ["draw.html", "추첨"],
   ];
 

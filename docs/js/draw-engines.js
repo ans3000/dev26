@@ -338,20 +338,12 @@
       this.drumAngle = 0; this.omega = 0; this.progress = 0;
       this.balls = []; this.out = null; this.entries = [];
       this.releasing = false; this.dragging = false; this.lastPointerAngle = 0; this.lastMoveTime = 0;
-      this.showBalls = root.Common.store.get("garapon-show-balls", true);
       this.noButton = true; // START 버튼 없이 손잡이로만 진행
       this.help = "손잡이를 마우스나 손가락으로 잡고 한 바퀴 이상 돌린 뒤 멈추거나 손을 떼면 공이 나옵니다.";
       this.bindPointer();
       this.loop = this.loop.bind(this);
       this.prev = performance.now();
       this.raf = requestAnimationFrame(this.loop);
-    }
-
-    /** 위쪽 막대에 붙는 설정: 드럼 속 구슬을 보여 줄지 고른다. */
-    options() {
-      const box = root.Common.el("input", { type: "checkbox", checked: this.showBalls });
-      box.addEventListener("change", () => { this.showBalls = box.checked; root.Common.store.set("garapon-show-balls", box.checked); });
-      return [root.Common.el("label", { class: "inline" }, box, " 구슬 보이기")];
     }
 
     setEntries(entries) {
@@ -478,7 +470,7 @@
       ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(ex.x - 6, ex.y + 2); ctx.lineTo(560, ex.y + (560 - ex.x) * 0.28 + 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(470, 456); ctx.lineTo(570, 456); ctx.stroke();
-      // 드럼: 구슬을 보이면 반투명, 숨기면 불투명한 판
+      // 드럼: 속이 보이지 않는 불투명한 판(구슬은 그리지 않고 물리 계산만 한다)
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(this.drumAngle);
@@ -486,16 +478,13 @@
       for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + TAU / 16; ctx[i ? "lineTo" : "moveTo"](Math.cos(a) * R, Math.sin(a) * R); }
       ctx.closePath();
       ctx.shadowColor = "rgba(0,0,0,.10)"; ctx.shadowBlur = 20;
-      ctx.fillStyle = this.showBalls ? (dark ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.55)") : (dark ? "#2e323c" : "#ffffff");
+      ctx.fillStyle = dark ? "#2e323c" : "#ffffff";
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.strokeStyle = "#c7ceea"; ctx.stroke();
-      if (!this.showBalls) {
-        // 숨김 모드에서도 돌아가는 게 보이도록 면 무늬를 옅게 그린다
-        for (let i = 0; i < 8; i += 2) { const a = (i / 8) * TAU + TAU / 16; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9); ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke(); }
-      }
+      // 속이 안 보여도 돌아가는 게 보이도록 면 무늬를 옅게 그린다
+      for (let i = 0; i < 8; i += 2) { const a = (i / 8) * TAU + TAU / 16; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9); ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.stroke(); }
       ctx.restore();
-      if (this.showBalls) for (const b of this.balls) drawBall(ctx, b.x, b.y, 12, b.color);
       // 손잡이
       const hx = cx + Math.cos(this.drumAngle) * (R * 0.75), hy = cy + Math.sin(this.drumAngle) * (R * 0.75);
       ctx.strokeStyle = dark ? "#8a90a0" : "#9aa0ad"; ctx.lineWidth = 8; ctx.lineCap = "round";
