@@ -19,7 +19,7 @@
     const pick = (list) => list[int(list.length)];
     const level = Common.weightedPick(data.levels, (l) => l.weight, float);
     return {
-      number: int(100) + 1, // 第N番: 실제 오미쿠지처럼 꾸밈용 번호
+      number: int(100) + 1, // 제N번: 실제 오미쿠지처럼 꾸밈용 번호
       level,
       categories: data.categories.map((c) => ({ ...c, message: data.messages[level.id][c.id] })),
       lucky: { color: pick(data.lucky.colors), direction: pick(data.lucky.directions), item: pick(data.lucky.items) },
@@ -27,15 +27,7 @@
     };
   }
 
-  /** 1 → 一, 23 → 二十三, 100 → 百 (第N番 표기용). */
-  function kanjiNumber(n) {
-    const D = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
-    if (n === 100) return "百";
-    const tens = Math.floor(n / 10), ones = n % 10;
-    return `${tens ? `${tens === 1 ? "" : D[tens]}十` : ""}${D[ones]}`;
-  }
-
-  const api = { draw, kanjiNumber, BAD };
+  const api = { draw, BAD };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OmikujiCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

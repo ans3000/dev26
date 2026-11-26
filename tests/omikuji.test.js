@@ -45,11 +45,3 @@ test("오미쿠지: 단계는 weight 비율대로 (난수 경계값으로 확인
   assert.equal(at(0.97), "daikyo");
   assert.equal(at(0.9999), "daikyo");
 });
-
-test("오미쿠지: 번호 한자 표기", () => {
-  assert.equal(O.kanjiNumber(1), "一");
-  assert.equal(O.kanjiNumber(10), "十");
-  assert.equal(O.kanjiNumber(23), "二十三");
-  assert.equal(O.kanjiNumber(99), "九十九");
-  assert.equal(O.kanjiNumber(100), "百");
-});
