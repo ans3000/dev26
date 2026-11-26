@@ -26,11 +26,30 @@
     renderColors();
   }
 
+  const HEX = /^#?[0-9a-f]{6}$/i;
+  const normHex = (v) => `#${String(v).trim().replace(/^#/, "").toLowerCase()}`;
+
+  /** 넣은 RGB 색들. 칩을 누르면 뺀다. */
   function renderColors() {
-    $("#vt-colors").replaceChildren(...Object.entries(VT.flavor_correction.color_element).map(([c, e]) => el("span", {
-      class: `chip${colors.includes(c) ? " on" : ""}`, title: `${e} 기운`,
-      onclick() { colors = colors.includes(c) ? colors.filter((x) => x !== c) : [...colors, c]; renderColors(); },
-    }, c)));
+    const chips = colors.map((c) => el("span", {
+      class: "chip", title: `${V.colorInfo(c).name} 계열 · ${V.colorElement(c)} 기운 · 눌러서 빼기`,
+      onclick() { colors = colors.filter((x) => x !== c); renderColors(); },
+    }, el("i", { style: `display:inline-block;width:.8em;height:.8em;border-radius:50%;border:1px solid var(--line);vertical-align:-.05em;margin-right:.3em;background:${c}` }),
+    `${c.toUpperCase()} ${V.colorInfo(c).name} · ${V.colorElement(c)} ✕`));
+    $("#vt-colors").replaceChildren(...(chips.length ? chips : [el("span", { class: "muted" }, "아직 없음")]));
+  }
+
+  /** 팔레트에서 고른 색의 RGB 값과 오행을 옆에 보여 준다. */
+  function showPicked() {
+    const c = $("#vt-colorPick").value;
+    const info = V.colorInfo(c);
+    $("#vt-colorNow").textContent = `${c.toUpperCase()} · ${info.name} 계열 · ${info.element}`;
+  }
+
+  function addColor() {
+    const c = normHex($("#vt-colorPick").value);
+    if (!colors.includes(c)) colors = [...colors, c];
+    renderColors();
   }
 
   const num = (id) => ($(id).value === "" ? null : Number($(id).value));
@@ -49,7 +68,7 @@
       name, mode: $("#vt-mode").value, month: num("#vt-month"), day: num("#vt-day"),
       birthYear: num("#vt-year"), loreAge: num("#vt-age"), ageFixed: $("#vt-ageFixed").checked,
       birthHour: bh, birthMinute: bm, debut, daewoonGender: $("#vt-gender").value,
-      species: $("#vt-species").value, colors, flavorOn: $("#vt-flavor").checked, withFan: $("#vt-fan").checked,
+      species: $("#vt-species").value, colors, flavorOn: $("#vt-flavor").checked,
       // 저장·복원용 원래 값
       raw: { time: $("#vt-time").value, debutDate: $("#vt-debutDate").value, debutTime: $("#vt-debutTime").value },
     };
@@ -62,10 +81,12 @@
     $("#vt-year").value = v.birthYear ?? ""; $("#vt-age").value = v.loreAge ?? ""; $("#vt-ageFixed").checked = Boolean(v.ageFixed);
     $("#vt-time").value = v.raw?.time || ""; $("#vt-debutDate").value = v.raw?.debutDate || ""; $("#vt-debutTime").value = v.raw?.debutTime || "20:00";
     // 예전에 저장된 종족이 목록에서 바뀌었으면(예: '엘프·정령·요정') 선택 안 함으로 둔다
-    $("#vt-gender").value = v.daewoonGender || "여";
+    $("#vt-gender").value = ["남", "여", "무성"].includes(v.daewoonGender) ? v.daewoonGender : "여";
     $("#vt-species").value = VT.flavor_correction.species_element[v.species] ? v.species : "";
-    $("#vt-flavor").checked = v.flavorOn !== false; $("#vt-fan").checked = v.withFan !== false;
-    colors = v.colors || [];
+    $("#vt-flavor").checked = v.flavorOn !== false;
+    // 예전 이름 칩('분홍' 등)은 버리고 RGB만 남긴다
+    colors = (v.colors || []).filter((c) => HEX.test(c)).map(normHex);
+
     renderColors();
   }
 
@@ -122,13 +143,23 @@
     }
     blocks.push(section(`대운 흐름 (${r.dw.direction})`, el("div", { class: "daewoon" },
       r.dw.list.slice(0, 8).map((d) => el("div", {}, el("span", {}, r.input.mode === "debut" ? `활동 ${d.age}년차~` : `${d.age}세~`), el("b", {}, S.ganjiHanja(d.idx)), el("span", {}, d.name))))));
-    if (r.fan) {
-      blocks.push(section(`팬 궁합 · 나 ♥ ${name}`,
-        el("div", { class: "compat-score" }, el("div", { class: "compat-ring", style: `--p:${r.fan.score}` }, el("b", {}, r.fan.score)),
-          el("div", {}, r.fan.parts.length ? r.fan.parts.map((p) => el("p", {}, el("b", {}, `${p.part} ${p.score > 0 ? "+" : ""}${p.score}`), ` ${p.text}`)) : el("p", {}, "두드러진 관계는 없지만 무난한 사이")))));
-    } else if (r.input.withFan) {
-      blocks.push(el("p", { class: "muted" }, "팬 궁합을 보려면 '내 사주' 탭에서 내 정보를 넣고 한 번 '사주 보기'를 눌러 주세요."));
-    }
+    const au = r.audience;
+    const stemLabel = (fs) => `${S.STEMS[fs][0]}${S.STEMS[fs][2]} 일간(${D.dayMaster[S.STEMS[fs][0]].image})`;
+    const animals = (list) => list.map((b) => `${S.BRANCHES[b][3]}띠`).join(" · ") || "없음";
+    blocks.push(section(`시청자 궁합 · 전체 시청자 ♥ ${name}`,
+      el("div", { class: "compat-score" }, el("div", { class: "compat-ring", style: `--p:${au.overall}` }, el("b", {}, au.overall)),
+        el("div", {},
+          el("p", {}, el("b", {}, "전체 평균"), " — 60일주 시청자 모두와 일간·일지로 맞춰 본 평균 점수"),
+          el("p", {}, el("b", {}, "찰떡 시청자"), ` — ${au.best.map((b) => `${stemLabel(b.stem)} ${b.score}점`).join(", ")}`),
+          el("p", {}, el("b", {}, "티격태격 시청자"), ` — ${au.worst.map((b) => `${stemLabel(b.stem)} ${b.score}점`).join(", ")}`))),
+      el("div", { style: "margin-top:.6rem" }, au.byStem.map((b) => el("div", { class: "bar-row", style: "grid-template-columns:5.5rem 1fr 3rem" },
+        el("b", {}, `${S.STEMS[b.stem][0]}${S.STEMS[b.stem][2]} 일간`),
+        el("div", { class: "bar" }, el("i", { style: `width:${b.score}%;background:${EL_COLOR[S.STEMS[b.stem][2]]}` })),
+        el("span", {}, `${b.score}점`)))),
+      el("p", {}, el("b", {}, "잘 맞는 띠"), ` — ${animals(au.zodiac.good)}`),
+      el("p", {}, el("b", {}, "부딪히기 쉬운 띠"), ` — ${animals(au.zodiac.bad)}`),
+      au.heal.length ? el("p", {}, el("b", {}, "기운 충전"), ` — ${au.heal.join("·")} 기운이 부족한 시청자에게 ${au.healText}`) : null,
+      el("p", { class: "muted" }, "띠는 버튜버 연지 기준, 일간 유형은 시청자 사주의 일간(태어난 날의 천간)입니다.")));
     blocks.push(el("p", { class: "warn" }, `버튜버 프로필 기반 오락 콘텐츠입니다. ${r.disclaimer}`));
     $("#report").replaceChildren(...blocks);
   }
@@ -138,15 +169,15 @@
   writeInput(store.get(SAVE_KEY, null));
   syncMode();
   $("#vt-mode").addEventListener("change", syncMode);
+  showPicked();
+  $("#vt-colorPick").addEventListener("input", showPicked);
+  $("#vt-colorAdd").addEventListener("click", addColor);
   $("#vtForm").addEventListener("submit", (e) => {
     e.preventDefault();
     $("#vtError").textContent = "";
     try {
       const input = readInput();
-      let fanIdx = null;
-      const me = window.SajuView.readSavedMe();
-      if (input.withFan && me) fanIdx = window.SajuView.analyze(me).pillars.indexes;
-      const result = V.analyzeCharacter(input, D, { fanIdx });
+      const result = V.analyzeCharacter(input, D);
       store.set(SAVE_KEY, input);
       render(result);
       if (window.innerWidth < 860) $("#report").scrollIntoView({ behavior: "smooth" });

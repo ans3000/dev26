@@ -58,10 +58,43 @@ test("버튜버: 연출 보정은 최대 1.0만 더하고 원국 숫자는 그�
   assert.equal(counts.토, 2);
 });
 
-test("버튜버: 무성·기타는 고른 방향대로 대운이 흐른다", () => {
+test("버튜버: 성별은 남·여뿐이고, 남녀는 대운 방향이 반대다", () => {
   const base = { mode: "debut", debut: { year: 2024, month: 6, day: 1, hour: 21, minute: 0 } };
-  assert.equal(V.analyzeCharacter({ ...base, daewoonGender: "순행" }, D, { today }).dw.direction, "순행");
-  assert.equal(V.analyzeCharacter({ ...base, daewoonGender: "역행" }, D, { today }).dw.direction, "역행");
+  const m = V.analyzeCharacter({ ...base, daewoonGender: "남" }, D, { today }).dw.direction;
+  const f = V.analyzeCharacter({ ...base, daewoonGender: "여" }, D, { today }).dw.direction;
+  assert.notEqual(m, f);
+  // 예전에 저장된 다른 값은 여로 본다
+  assert.equal(V.analyzeCharacter({ ...base, daewoonGender: "순행" }, D, { today }).dw.direction, f);
+});
+
+test("버튜버: 무성은 대운이 항상 순행", () => {
+  for (const year of [2023, 2024]) {
+    const r = V.analyzeCharacter({ mode: "debut", debut: { year, month: 6, day: 1, hour: 21, minute: 0 }, daewoonGender: "무성" }, D, { today });
+    assert.equal(r.dw.direction, "순행");
+  }
+});
+
+test("버튜버: RGB 테마색 → 오행, 여러 색을 넣어도 보정은 최대 1.0", () => {
+  const cases = {
+    // 분홍 계열은 연하든 진하든 화
+    "#ffc0cb": "화", "#ffb6c1": "화", "#ff69b4": "화", "#ff1493": "화", "#ffb7c5": "화", "#f8c8dc": "화", "#fc8eac": "화",
+    "#ffe4e1": "화", "#db7093": "화", "#c71585": "화", "#ff00ff": "화", "#ffa6c9": "화",
+    "#ff0000": "화", "#dc143c": "화", "#ff8c00": "화", "#ff7f50": "화", "#ffdab9": "화",
+    "#ffff00": "토", "#ffd400": "토", "#8b4513": "토", "#f5f5dc": "토", "#d2b48c": "토", "#808000": "토",
+    "#ffffff": "금", "#c0c0c0": "금", "#808080": "금", "#d4af37": "금",
+    "#000000": "수", "#000080": "수", "#191970": "수", "#800080": "수", "#e6e6fa": "수", "#c8a2c8": "수", "#7b68ee": "수",
+    "#00ff00": "목", "#98ff98": "목", "#008080": "목", "#40e0d0": "목", "#87ceeb": "목", "#0000ff": "목", "#4169e1": "목",
+    "FF0000": "화" };
+  for (const [hex, e] of Object.entries(cases)) assert.equal(V.colorElement(hex), e, hex);
+  assert.equal(V.colorElement("빨강"), null);
+  assert.equal(V.colorInfo("#FFC0CB").name, "분홍");
+  // 기준표의 색은 자기 이름으로 찾아진다
+  for (const [name, hex, e] of V.PALETTE) assert.deepEqual([V.colorInfo(hex).name, V.colorInfo(hex).element], [name, e]);
+  const counts = { 목: 2, 화: 2, 토: 2, 금: 1, 수: 1 };
+  const f = V.flavorCounts(counts, "", ["#ff0000", "#ff69b4", "#ffa500", "#d9483b", "#cc0000"], D.vtuber.flavor_correction);
+  const added = Object.values(f.after).reduce((a, b) => a + b, 0) - 8;
+  assert.ok(Math.abs(added - 1) < 1e-9);
+  assert.ok(f.after.화 > counts.화);
 });
 
 test("버튜버: 다음 기념일과 몇 주년", () => {
@@ -189,4 +222,19 @@ test("메이저 22장 덱으로도 모든 스프레드가 된다(켈틱 크로�
   assert.ok(T.dailyFortune(picks.slice(0, 4)).summary);
   assert.ok(T.threeCardFortune(picks.slice(0, 3), "money").flow);
   assert.ok(T.gachaFortune(picks.slice(0, 3)).verdict);
+});
+
+test("버튜버: 시청자 궁합은 전체 시청자(60일주) 기준", () => {
+  const r = V.analyzeCharacter({ mode: "debut", debut: { year: 2024, month: 6, day: 1, hour: 21, minute: 0 }, daewoonGender: "여" }, D, { today });
+  const au = r.audience;
+  assert.equal(au.byStem.length, 10);
+  assert.ok(au.overall >= 0 && au.overall <= 100);
+  assert.ok(au.best[0].score >= au.worst[0].score);
+  // 천간합 일간이 찰떡 1순위
+  const cs = r.idx.day % 10;
+  assert.equal(au.best[0].stem, (cs + 5) % 10);
+  // 띠: 같은 띠는 합·충 어디에도 없다, 정반대(충) 띠는 부딪히는 쪽
+  const yb = r.idx.year % 12;
+  assert.ok(!au.zodiac.good.includes(yb) && !au.zodiac.bad.includes(yb));
+  assert.ok(au.zodiac.bad.includes((yb + 6) % 12));
 });

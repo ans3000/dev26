@@ -307,4 +307,11 @@
       $("#formError").textContent = err.message;
     }
   });
+
+  // 결과(내 사주·궁합·버튜버)가 그려지면 위에 이미지 저장·복사 버튼을 붙인다
+  window.Snapshot.attachBar($("#report"), (box) => Boolean(box.querySelector("section.panel h2")), () => {
+    const h2 = $("#report section.panel h2");
+    const title = h2 ? h2.textContent : "사주 결과";
+    return { title, nodes: [$("#report")], filename: `사주_${title}` };
+  });
 })();

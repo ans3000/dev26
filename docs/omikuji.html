@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>오미쿠지 — 신사 운세 뽑기 | LAB26</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/omikuji.css" />
+    <script src="js/common.js"></script>
+    <script src="js/snapshot.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="page-title">
+        <h1>오미쿠지 <span class="muted omk-sub">おみくじ</span></h1>
+        <p class="muted">
+          일본 신사의 운세 제비뽑기입니다. 통을 흔들어 대길부터 대흉까지 7단계 중 하나와 12가지 항목의
+          점괘, 행운의 색·방향·물건을 뽑습니다. 재미로 봐 주세요.
+        </p>
+      </div>
+
+      <section class="panel omk-stage">
+        <button class="omk-box" type="button" id="drawBtn" aria-label="오미쿠지 뽑기">
+          <span class="omk-stick" aria-hidden="true"></span>
+          <span class="omk-body" aria-hidden="true"><b>御神籤</b></span>
+        </button>
+        <div class="omk-controls">
+          <button class="btn primary big" type="button" id="drawBtn2">오미쿠지 뽑기</button>
+          <p class="muted" id="drawHint">통을 눌러도 뽑을 수 있어요.</p>
+        </div>
+        <details class="omk-odds">
+          <summary>단계별 확률</summary>
+          <div id="odds"></div>
+        </details>
+      </section>
+
+      <section id="result"></section>
+    </main>
+    <script src="data/omikuji.js"></script>
+    <script src="js/omikuji-core.js"></script>
+    <script src="js/omikuji-app.js"></script>
+  </body>
+</html>

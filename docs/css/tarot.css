@@ -57,3 +57,8 @@
 .stars.big .star-word { font-size: .95rem; }
 .flow { font-weight: 700; }
 .yn-box { margin-top: .8rem; padding: .8rem; border-radius: 10px; background: var(--panel-2); text-align: center; }
+
+/* 결과 이미지: 3D 뒤집기는 그림으로 옮길 수 없어 앞면만 평평하게 보여 준다 */
+.snap-host .tcard .inner { transform: none !important; }
+.snap-host .tcard.open .tback { display: none; }
+.snap-host .tcard.open .tfront { transform: none !important; }

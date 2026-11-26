@@ -153,10 +153,20 @@
     const lines = [["순번", "이름", "방식", "시간", "전체 순위"].map(quote).join(",")]
       .concat(state.winners.map((w, i) => [i + 1, w.name, w.method, w.time, (w.order || []).join(" > ")].map(quote).join(",")));
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const link = el("a", { href: URL.createObjectURL(blob), download: `추첨결과_${new Date().toISOString().slice(0, 10)}.csv` });
-    document.body.append(link);
-    link.click();
-    setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 0);
+    window.Snapshot.download(blob, `추첨결과_${new Date().toISOString().slice(0, 10)}.csv`);
+    toast("CSV를 저장했습니다");
+  }
+
+  /** 저장 버튼: 결과 이미지 미리보기 팝업에서 이미지 저장·복사 또는 CSV 저장을 고른다. */
+  function openSaveDialog() {
+    if (!state.winners.length) { toast("결과가 없습니다"); return; }
+    const list = el("ol", { class: "snap-list" }, state.winners.map((w) =>
+      el("li", {}, el("b", {}, w.name), el("span", {}, [w.method, w.time].filter(Boolean).join(" · ")))));
+    window.Snapshot.openDialog({
+      title: `추첨 결과 · ${state.winners.length}명`, filename: "추첨결과", width: 520,
+      nodes: [el("section", { class: "panel" }, list)],
+      extra: [{ label: "CSV 저장", onClick: downloadCsv }],
+    });
   }
 
 
@@ -294,7 +304,7 @@
       if (state.busy || !state.winners.length || !confirm("결과를 모두 지울까요? 모든 사람이 다시 추첨 대상이 됩니다.")) return;
       state.winners = []; refreshAll();
     });
-    $("#csvWinners").addEventListener("click", downloadCsv);
+    $("#saveWinners").addEventListener("click", openSaveDialog);
     $("#copyWinners").addEventListener("click", async () => {
       const text = state.winners.map((w, i) => `${i + 1}. ${w.name}`).join("\n");
       try { await navigator.clipboard.writeText(text); toast("결과 목록을 복사했습니다"); } catch { toast("복사하지 못했습니다"); }

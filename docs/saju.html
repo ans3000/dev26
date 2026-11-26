@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/saju.css" />
     <script src="js/common.js"></script>
+    <script src="js/snapshot.js"></script>
   </head>
   <body>
     <main>
@@ -248,25 +249,31 @@
               <label>시각<input type="time" id="vt-debutTime" value="20:00" /></label>
             </div>
             <label
-              >대운 방향 기준
+              >성별
               <select id="vt-gender">
                 <option value="남">남</option>
                 <option value="여">여</option>
-                <option value="순행">무성·기타 — 순행</option>
-                <option value="역행">무성·기타 — 역행</option>
+                <option value="무성">무성</option>
               </select>
             </label>
             <label>종족<select id="vt-species"></select></label>
             <div>
-              테마색
+              테마색 (팔레트에서 골라 추가, 여러 개 가능)
+              <div class="row" style="margin-top: 0.3rem; align-items: center">
+                <input
+                  type="color"
+                  id="vt-colorPick"
+                  value="#7b68ee"
+                  aria-label="팔레트에서 색 고르기"
+                  style="width: 48px; height: 34px; padding: 2px; cursor: pointer"
+                />
+                <span class="muted" id="vt-colorNow"></span>
+                <button type="button" class="btn" id="vt-colorAdd">이 색 추가</button>
+              </div>
               <div class="chips" id="vt-colors" style="margin-top: 0.3rem"></div>
             </div>
             <label class="inline"
               ><input type="checkbox" id="vt-flavor" checked /> 종족·테마색 연출 보정</label
-            >
-            <label class="inline"
-              ><input type="checkbox" id="vt-fan" checked /> '내 사주' 탭 정보로 팬 궁합도
-              보기</label
             >
           </div>
           <button class="btn primary big" type="submit" style="width: 100%; margin-top: 0.8rem">

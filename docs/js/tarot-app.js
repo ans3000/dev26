@@ -229,5 +229,9 @@
     radio.addEventListener("change", () => { state.deckSize = Number(radio.value); store.set("tarot-deck", state.deckSize); reset(); });
   });
   $("#flipAll").addEventListener("click", () => state.picks.forEach((_, i) => setTimeout(() => openCard(i), i * 180)));
+  // 풀이가 나오면 카드 배치 + 풀이를 한 장으로 저장·복사할 수 있게 한다
+  window.Snapshot.attachBar($("#result"), (box) => Boolean(box.querySelector("section.panel")), () => ({
+    title: `타로 · ${spread().name_ko}`, nodes: [$("#spreadPanel"), $("#result")], filename: `타로_${spread().name_ko}`,
+  }));
   render();
 })();

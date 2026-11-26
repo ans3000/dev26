@@ -1,6 +1,6 @@
 # LAB26
 
-명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 추첨기(룰렛/가라폰/슬롯머신/핀볼)를 담은 정적 사이트.
+명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 추첨기(룰렛/가라폰/슬롯머신/핀볼)를 담은 정적 사이트.
 외부 라이브러리·폰트 없이 동작하고, `docs/index.html`을 그냥 열어도(file://) 돌아간다.
 
 ## GitHub Pages 배포
@@ -11,14 +11,14 @@
 ## 구조
 ```
 docs/
-  index.html ark.html gacha.html saju.html tarot.html draw.html
+  index.html ark.html gacha.html saju.html tarot.html omikuji.html draw.html
   css/       style.css(공통) + 페이지별
-  js/        common.js(난수·DOM·저장)
+  js/        common.js(난수·DOM·저장) snapshot.js(결과 → PNG 이미지 저장)
              *-core.js  순수 로직(node로 테스트)   *-app.js  화면
              draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 8개) draw-parse.js(txt/csv/xlsx)
-  data/      operators.js, saju.js, tarot.js  ← tools/build_data.py 가 만든다
+  data/      operators.js, saju.js, tarot.js, omikuji.js  ← tools/build_data.py 가 만든다
   images/ops/ 오퍼레이터 아이콘
-tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성), data/gunghap-data.json(궁합 규칙·점수·문구)
+tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성), data/gunghap-data.json(궁합 규칙·점수·문구), data/omikuji.json(오미쿠지 단계·확률·문구)
 tests/       node:test (node --test tests/*.test.js)
 ```
 
@@ -26,6 +26,7 @@ tests/       node:test (node --test tests/*.test.js)
 ```
 python tools/build_data.py <arknights_operators 폴더> <saju-data 폴더> <tarot_data 폴더>
 ```
+오미쿠지만 다시 만들 때는 `python tools/build_data.py omikuji` (확률은 tools/data/omikuji.json의 weight, 합 100).
 한정 오퍼레이터 목록은 `build_data.py`의 `LIMITED_SERIES`에서 고친다(새 한정이 나오면 추가).
 
 ## 메모

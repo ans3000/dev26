@@ -90,6 +90,7 @@
     ["gacha.html", "헤드헌팅"],
     ["saju.html", "사주"],
     ["tarot.html", "타로"],
+    ["omikuji.html", "오미쿠지"],
     ["draw.html", "추첨"],
   ];
 

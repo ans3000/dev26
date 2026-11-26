@@ -2,6 +2,7 @@
 
 file:// 로 열어도 동작하도록 fetch 대신 <script>로 읽는 data/*.js 를 만든다.
 사용법: python tools/build_data.py <operators 폴더> <saju-data 폴더> [<tarot_data 폴더>]
+      python tools/build_data.py omikuji   ← 오미쿠지만(tools/data/omikuji.json → docs/data/omikuji.js)
 """
 import json
 import shutil
@@ -103,7 +104,23 @@ def build_tarot(src: Path):
     return len(cards)
 
 
+def build_omikuji():
+    """오미쿠지 7단계·12항목·문구·행운 아이템. 확률(weight)은 합이 100이어야 한다."""
+    data = json.loads((Path(__file__).parent / "data" / "omikuji.json").read_text(encoding="utf-8"))
+    total = sum(level["weight"] for level in data["levels"])
+    assert total == 100, f"오미쿠지 weight 합이 {total}입니다(100이어야 함)"
+    for level in data["levels"]:
+        for cat in data["categories"]:
+            assert cat["id"] in data["messages"][level["id"]], f"문구 없음: {level['id']}/{cat['id']}"
+    write_js("omikuji.js", "OMIKUJI_DATA", data)
+    return len(data["levels"])
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["omikuji"]:
+        print("omikuji:", build_omikuji())
+        sys.exit(0)
+    print("omikuji:", build_omikuji())
     ops_dir, saju_dir = Path(sys.argv[1]), Path(sys.argv[2])
     print("operators:", build_operators(ops_dir))
     build_saju(saju_dir)
