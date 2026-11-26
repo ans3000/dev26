@@ -40,6 +40,16 @@ h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
 .site-nav { display: flex; gap: .25rem; flex-wrap: wrap; flex: 1; }
 .site-nav a { padding: .35rem .7rem; border-radius: 6px; color: var(--muted); text-decoration: none; }
 .site-nav a.active, .site-nav a:hover { background: var(--panel-2); color: var(--text); }
+/* 묶음 메뉴(명일방주): 누르면 아래로 목록이 펼쳐진다 */
+.nav-group { position: relative; }
+.nav-group > summary { list-style: none; cursor: pointer; padding: .35rem .7rem; border-radius: 6px; color: var(--muted); }
+.nav-group > summary::-webkit-details-marker { display: none; }
+.nav-group > summary::after { content: " ▾"; font-size: .75em; }
+.nav-group > summary.active, .nav-group > summary:hover, .nav-group[open] > summary { background: var(--panel-2); color: var(--text); }
+.nav-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 150px; display: flex; flex-direction: column; padding: .3rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.nav-menu a { white-space: nowrap; }
+.site-nav .nav-menu a.active { background: none; color: var(--muted); } /* 같은 페이지 두 탭이 함께 켜 보이지 않게 */
+.site-nav .nav-menu a:hover { background: var(--panel-2); color: var(--text); }
 .theme-btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 50%; width: 34px; height: 34px; cursor: pointer; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 1.2rem; }
@@ -123,6 +133,10 @@ table.data th { background: var(--panel-2); }
 .hub a { display: block; padding: 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--text); box-shadow: var(--shadow); transition: transform .15s, border-color .15s; }
 .hub a:hover { transform: translateY(-3px); border-color: var(--accent); }
 .hub b { display: block; font-size: 1.1rem; margin-bottom: .3rem; }
+/* 명일방주 묶음 카드: 안에 기능 목록 */
+.hub-group { grid-row: span 2; display: flex; flex-direction: column; gap: .5rem; padding: 1.2rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.hub .hub-group a { padding: .6rem .8rem; box-shadow: none; background: var(--panel-2); font-size: .9rem; }
+.hub .hub-group a b { font-size: 1rem; margin-bottom: .1rem; }
 .footer-note { text-align: center; color: var(--muted); font-size: .8rem; padding: 2rem 1rem; }
 
 /* ---------- 결과 이미지(snapshot.js) ---------- */

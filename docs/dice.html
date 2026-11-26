@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>코인 토스 · 주사위 — d4 · d6 · d8 · d10 · d12 · d20 | LAB26</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dice.css">
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <main>
+    <div class="page-title">
+      <h1>코인 토스 · 주사위</h1>
+      <p class="muted">동전을 던지거나, 3D 주사위를 한 번에 최대 6개까지 굴립니다. 뽑기 명단과는 따로 동작해요.</p>
+    </div>
+
+    <div class="tabs" id="modeTabs">
+      <button type="button" data-mode="coin">코인 토스</button>
+      <button type="button" data-mode="dice">주사위</button>
+    </div>
+
+    <!-- 코인 토스 -->
+    <section class="panel hidden" id="coinPanel">
+      <div class="coin-area">
+        <div class="coin-shadow" id="coinShadow"></div>
+        <div class="coin-scene">
+          <button class="coin" type="button" id="coinBtn" aria-label="동전 던지기">
+            <span class="coin-face front emblem"><img src="images/coin/rhodes-island.webp" alt="앞: 로도스 아일랜드" draggable="false"></span>
+            <span class="coin-face back"><img src="images/coin/diamond.svg" alt="뒤: 다이아 문양" draggable="false"></span>
+          </button>
+        </div>
+      </div>
+      <div class="toss-controls">
+        <button class="btn primary big" type="button" id="tossBtn">던지기</button>
+        <p class="toss-result" id="tossResult" aria-live="polite">동전을 누르거나 '던지기'를 누르세요.</p>
+      </div>
+      <div class="toss-stats">
+        <div class="row" style="justify-content:space-between">
+          <span id="tossCount" class="muted"></span>
+          <button class="btn small" type="button" id="tossReset">기록 지우기</button>
+        </div>
+        <ol class="toss-history" id="tossHistory"></ol>
+      </div>
+    </section>
+
+    <!-- 주사위 -->
+    <section class="panel hidden" id="dicePanel">
+      <div class="dice-picker" id="dicePicker" aria-label="주사위 추가"></div>
+      <div class="row dice-pool-row">
+        <span class="muted">굴릴 주사위 <b id="poolCount"></b></span>
+        <ul class="dice-pool" id="dicePool"></ul>
+        <button class="btn small" type="button" id="poolClear">비우기</button>
+        <button class="btn primary big" type="button" id="rollBtn">굴리기</button>
+      </div>
+      <div class="dice-tray" id="diceTray"></div>
+      <div class="dice-result" id="diceResult" aria-live="polite"></div>
+      <details class="fold">
+        <summary>최근 기록</summary>
+        <ol class="dice-history fold-body" id="diceHistory"></ol>
+      </details>
+    </section>
+  </main>
+  <p class="footer-note">비공식 팬 사이트입니다. 명일방주 관련 이미지·명칭의 권리는 Hypergryph / Yostar에 있습니다.</p>
+  <script src="js/dice-core.js"></script>
+  <script src="js/dice-app.js"></script>
+</body>
+</html>

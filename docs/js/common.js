@@ -84,15 +84,23 @@
   };
 
   // ---------- 테마·메뉴 ----------
+  // [주소, 이름] 또는 [이름, [[주소, 이름], ...]] — 두 번째 꼴은 펼치는 묶음 메뉴
   const PAGES = [
     ["index.html", "홈"],
-    ["ark.html", "랜덤 편성"],
-    ["gacha.html", "헤드헌팅"],
+    ["명일방주", [
+      ["ark.html#op", "랜덤 편성"],
+      ["ark.html#is", "통합 전략 뽑기"],
+      ["gacha.html", "헤드헌팅"],
+    ]],
     ["saju.html", "사주"],
     ["tarot.html", "타로"],
     ["omikuji.html", "오미쿠지"],
     ["santong.html", "산통점"],
-    ["draw.html", "추첨"],
+    ["뽑기", [
+      ["draw.html", "추첨 · 팀 나누기"],
+      ["dice.html#coin", "코인 토스"],
+      ["dice.html#dice", "주사위"],
+    ]],
   ];
 
   function applyTheme(theme) {
@@ -102,8 +110,19 @@
 
   function mountHeader() {
     const here = location.pathname.split("/").pop() || "index.html";
+    const page = (href) => href.split("#")[0];
+    const link = ([href, label]) => el("a", { href, class: page(href) === here ? "active" : null }, label);
+    const group = ([label, items]) => {
+      const box = el("details", { class: "nav-group" },
+        el("summary", { class: items.some(([href]) => page(href) === here) ? "active" : null }, label),
+        el("div", { class: "nav-menu" }, items.map(link)));
+      // 메뉴를 고르거나 바깥을 누르면 닫는다
+      box.addEventListener("click", (e) => { if (e.target.closest("a")) box.open = false; });
+      document.addEventListener("click", (e) => { if (!box.contains(e.target)) box.open = false; });
+      return box;
+    };
     const nav = el("nav", { class: "site-nav" },
-      PAGES.map(([href, label]) => el("a", { href, class: href === here ? "active" : null }, label)));
+      PAGES.map((item) => (Array.isArray(item[1]) ? group(item) : link(item))));
     const themeButton = el("button", {
       class: "theme-btn", type: "button", title: "라이트/다크 전환",
       onclick() {

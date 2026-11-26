@@ -33,9 +33,30 @@ test("맵은 8개(계단 폭포·십자 폭풍·풍차 지옥 제외)", () => {
   assert.ok(!["stairs", "crosswind", "windmill"].some((k) => keys.includes(k)));
 });
 
-test("끝까지 진행: 1등이 정해져도 전원 도착 후 전체 순위를 돌려준다", async () => {
+test("결과 3위까지: 1등이 정해져도 3명이 들어올 때까지 진행하고 3위까지 돌려준다", async () => {
   const p = new Pinball({}, ui);
-  p.mapKey = "classic"; p.rankFrom = "front"; p.rankN = 1; p.fullRace = true;
+  p.mapKey = "classic"; p.rankFrom = "front"; p.rankN = 1; p.resultTop = 3;
+  p.setEntries(Array.from({ length: 10 }, (_, i) => ({ name: `n${i}`, weight: 1 })));
+  const done = p.start();
+  while (p.running) p.step();
+  assert.ok(p.arrivals.length >= 3);
+  const result = await done;
+  assert.equal(result.name, p.arrivals[0]);
+  assert.deepEqual(result.order, p.arrivals.slice(0, 3));
+});
+
+test("결과 당첨자만: 순위 목록 없이 당첨자만", async () => {
+  const p = new Pinball({}, ui);
+  p.mapKey = "classic"; p.rankFrom = "front"; p.rankN = 1; p.resultTop = 0;
+  p.setEntries(Array.from({ length: 5 }, (_, i) => ({ name: `n${i}`, weight: 1 })));
+  const done = p.start();
+  while (p.running) p.step();
+  assert.equal((await done).order, null);
+});
+
+test("결과 전체 순위: 1등이 정해져도 전원 도착 후 전체 순위를 돌려준다", async () => {
+  const p = new Pinball({}, ui);
+  p.mapKey = "classic"; p.rankFrom = "front"; p.rankN = 1; p.resultTop = 9999;
   p.setEntries(Array.from({ length: 10 }, (_, i) => ({ name: `n${i}`, weight: 1 })));
   const done = p.start();
   while (p.running) p.step();

@@ -15,6 +15,8 @@
 .winner-list li small { font-weight: 400; color: var(--muted); margin-left: .4rem; }
 .stage-panel { padding: .8rem; }
 .stage-controls { margin-bottom: .6rem; }
+.auto-controls { gap: .3rem; }
+.auto-controls input[type="number"] { width: 56px; }
 .stage { position: relative; width: 100%; display: grid; place-items: center; min-height: 420px; background: radial-gradient(circle at 50% 40%, var(--panel-2), var(--panel)); border-radius: 10px; overflow: hidden; }
 .stage canvas { display: block; max-width: 100%; touch-action: none; }
 .stage .overlay-text { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-weight: 800; font-size: 1.1rem; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
@@ -34,6 +36,36 @@
 .result-list li details ol { margin: .2rem 0; padding-left: 1.4rem; columns: 2; }
 /* 펼친 전체 순위는 바깥 결과 줄(grid) 모양을 물려받지 않게 보통 목록으로 되돌린다 */
 .result-list details li { display: list-item; border: none; padding: 0; font-size: .82rem; }
+.result-list details li.win { color: var(--accent); font-weight: 800; }
+/* 저장 이미지의 전체 순위: 스크롤 없이 전부 */
+.snap-order { max-height: none; overflow: visible; margin: .3rem 0 0; font-size: .9rem; }
+.snap-list .snap-order li { padding: 0; border: none; break-inside: avoid; }
+/* 명단 보기 줄: 글자로 보여 주고 누르면 그 줄만 입력칸으로 */
+#entryList li.view { grid-template-columns: 2rem 1fr auto 28px; cursor: pointer; }
+#entryList li.view:hover, #entryList li.view:focus-visible { background: var(--panel-2); outline: none; }
+#entryList li.view .nm { padding: .2rem .35rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#entryList li.editing { background: var(--panel-2); }
+#entryList .badges { display: flex; gap: .25rem; }
+#entryList .badge { font-size: .72rem; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.result-list li .nm.lose { font-weight: 600; color: var(--muted); } /* 제비 꽝 */
+/* 제비뽑기 */
+.lots-grid { width: 100%; align-self: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .6rem; padding: .8rem; perspective: 600px; }
+.lot { position: relative; aspect-ratio: 3 / 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  border: 1px solid var(--line); border-radius: 10px; color: var(--text); font: inherit; cursor: pointer; transition: transform .15s, border-color .15s;
+  background: repeating-linear-gradient(45deg, var(--panel-2) 0 8px, var(--panel) 8px 16px); }
+.lot:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--accent); }
+.lot:disabled { opacity: 1; cursor: default; }
+.lot .lot-no { position: absolute; top: .3rem; left: .45rem; font-size: .75rem; color: var(--muted); }
+.lot .lot-label { font-size: 1.4rem; font-weight: 800; word-break: break-all; text-align: center; padding: 0 .3rem; }
+.lot .lot-by { font-size: .75rem; color: var(--muted); }
+.lot.open { background: var(--panel); }
+.lot.open .lot-label { font-size: 1rem; color: var(--muted); }
+.lot.hit { border-color: var(--accent); }
+.lot.hit .lot-label { color: var(--accent); }
+.lot.flipping { animation: lot-flip .7s ease; }
+.lots-grid.shuffling .lot { animation: lot-shake .5s ease; }
+@keyframes lot-flip { 50% { transform: rotateY(90deg) scale(1.08); } }
+@keyframes lot-shake { 25% { transform: translate(-4px, 2px) rotate(-3deg); } 75% { transform: translate(4px, -2px) rotate(3deg); } }
 /* 팀 나누기 */
 .entry-list.with-tier li { grid-template-columns: 2rem 1fr 48px 64px 28px; }
 body.team-mode .draw-only, body:not(.team-mode) .team-only { display: none; } /* 탭에 맞는 설명만 */

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- 로도스 아일랜드 다이아 문양(받은 49px 그림을 256px 벡터로 다시 그림): 겹겹 마름모 테두리 + 비어 있는 가운데 -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5f6064"/>
+      <stop offset="1" stop-color="#b9bbc0"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#g)" stroke-width="4" stroke-linejoin="miter">
+    <polygon points="128,10.0 246.0,128 128,246.0 10.0,128"/>
+    <polygon points="128,19.5 236.5,128 128,236.5 19.5,128"/>
+    <polygon points="128,29.0 227.0,128 128,227.0 29.0,128"/>
+    <polygon points="128,38.5 217.5,128 128,217.5 38.5,128"/>
+    <polygon points="128,48.0 208.0,128 128,208.0 48.0,128"/>
+    <polygon points="128,57.5 198.5,128 128,198.5 57.5,128"/>
+    <polygon points="128,67.0 189.0,128 128,189.0 67.0,128"/>
+  </g>
+</svg>

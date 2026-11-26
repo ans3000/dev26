@@ -15,7 +15,7 @@ docs/
   css/       style.css(공통) + 페이지별
   js/        common.js(난수·DOM·저장) snapshot.js(결과 → PNG 이미지 저장)
              *-core.js  순수 로직(node로 테스트)   *-app.js  화면
-             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 8개) draw-parse.js(txt/csv/xlsx)
+             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 8개) draw-ladder.js(사다리·제비) dice-core.js(주사위 모양·회전) dice-app.js(코인·주사위 화면) draw-parse.js(txt/csv/xlsx)
   data/      operators.js, saju.js, tarot.js, omikuji.js, santong.js  ← tools/build_data.py 가 만든다
   images/ops/ 오퍼레이터 아이콘
 tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성), data/gunghap-data.json(궁합 규칙·점수·문구), data/omikuji.json(오미쿠지 단계·확률·문구), data/santong.json(주역 64괘·384효)

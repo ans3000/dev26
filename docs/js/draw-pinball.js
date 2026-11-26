@@ -16,6 +16,14 @@
   const MAX_MARBLES = 300;
   const MAX_WARPS = 2;      // 블랙홀에 계속 빨려 경기가 안 끝나는 일을 막는다
   const TIME_LIMIT = 240;   // 초. 넘으면 현재 위치로 순위를 정한다
+  const ALL = 9999;         // '전체 순위'
+  // 당첨 순위 고르기: 1~10등, 꼴찌, 뒤에서 2~5번째
+  const RANK_CHOICES = [
+    ...Array.from({ length: 10 }, (_, i) => ["front", i + 1]),
+    ...Array.from({ length: 5 }, (_, i) => ["back", i + 1]),
+  ];
+  const rankLabel = (from, n) => (from === "front" ? `${n}등` : n === 1 ? "꼴찌" : `뒤에서 ${n}번째`);
+  const TOP_CHOICES = [[0, "당첨자만"], [2, "2위까지"], [3, "3위까지"], [5, "5위까지"], [10, "10위까지"], [ALL, "전체 순위"]];
 
   // ---------- 충돌 ----------
   function collideSegment(b, x1, y1, x2, y2, t, e, surfaceVel) {
@@ -85,40 +93,43 @@
       this.mapKey = MAPS[saved.mapKey] ? saved.mapKey : "maze";
       this.rankFrom = saved.rankFrom === "back" ? "back" : "front";
       this.rankN = Math.max(1, Number(saved.rankN) || 1);
-      this.fullRace = Boolean(saved.fullRace); // 당첨자가 정해져도 전원 도착까지 계속(순서 정하기)
+      // 결과로 보여 줄 순위 수: 0 = 당첨자만, ALL = 전체. 그 순위까지 들어올 때까지 경주를 이어 간다
+      this.resultTop = Number.isFinite(saved.resultTop) ? saved.resultTop : (saved.fullRace ? ALL : 0);
+      this.selfDecides = true; // 앱이 미리 뽑지 않고 물리로 정한다
       this.entries = [];
       this.marbles = [];
       this.running = false;
       this.camY = 0;
       this.time = 0;
-      this.help = "참가자마다 구슬이 떨어집니다(추첨공 수만큼, 최대 300개). 정한 순위(앞에서/뒤에서 n번째)로 들어온 사람이 당첨. 파란 막대는 회전·이동, 점선 문은 열렸다 닫히고, 보라 구멍은 블랙홀(위로 순간이동), 초록 원은 가속판입니다.";
+      this.help = "참가자마다 구슬이 떨어집니다(추첨공 수만큼, 최대 300개). '당첨'에서 고른 순위로 들어온 사람이 당첨, '결과'에서 고른 순위까지 순서를 보여 줍니다. 파란 막대는 회전·이동, 점선 문은 열렸다 닫히고, 보라 구멍은 블랙홀(위로 순간이동), 초록 원은 가속판입니다.";
       this.map = MAPS[this.mapKey].build();
       this.loop = this.loop.bind(this);
       this.prev = performance.now();
       this.raf = requestAnimationFrame(this.loop);
     }
 
-    saveSettings() { store.set("pinball-settings", { mapKey: this.mapKey, rankFrom: this.rankFrom, rankN: this.rankN, fullRace: this.fullRace }); }
+    saveSettings() { store.set("pinball-settings", { mapKey: this.mapKey, rankFrom: this.rankFrom, rankN: this.rankN, resultTop: this.resultTop }); }
 
     options() {
       const mapSelect = el("select", { "aria-label": "핀볼 맵" },
         Object.entries(MAPS).map(([k, v]) => el("option", { value: k, selected: k === this.mapKey }, v.label)));
       mapSelect.addEventListener("change", () => { this.mapKey = mapSelect.value; this.saveSettings(); this.setEntries(this.entries); });
-      const fromSelect = el("select", { "aria-label": "순위 기준" },
-        el("option", { value: "front" }, "앞에서"), el("option", { value: "back" }, "뒤에서"));
-      fromSelect.value = this.rankFrom;
-      fromSelect.addEventListener("change", () => { this.rankFrom = fromSelect.value; this.saveSettings(); });
-      const nInput = el("input", { type: "number", min: "1", value: String(this.rankN), style: "width:64px", "aria-label": "몇 번째" });
-      nInput.addEventListener("change", () => { this.rankN = Math.max(1, Math.floor(Number(nInput.value) || 1)); nInput.value = this.rankN; this.saveSettings(); });
-      const quick = (label, from, n) => el("button", {
-        class: "btn small", type: "button",
-        onclick: () => { this.rankFrom = from; this.rankN = n; fromSelect.value = from; nInput.value = n; this.saveSettings(); },
-      }, label);
-      const fullBox = el("input", { type: "checkbox", checked: this.fullRace });
-      fullBox.addEventListener("change", () => { this.fullRace = fullBox.checked; this.saveSettings(); });
-      this.optionInputs = [mapSelect, fromSelect, nInput, fullBox];
-      return [mapSelect, fromSelect, nInput, el("span", {}, "번째 당첨"), quick("1등", "front", 1), quick("꼴찌", "back", 1),
-        el("label", { class: "inline", title: "당첨자가 정해져도 모두 들어올 때까지 진행하고 전체 순위를 보여 줍니다" }, fullBox, " 끝까지 진행")];
+      // 당첨 순위: 앞에서/뒤에서 + 몇 번째를 한 칸으로
+      const choices = RANK_CHOICES.some(([f, n]) => f === this.rankFrom && n === this.rankN)
+        ? RANK_CHOICES : [...RANK_CHOICES, [this.rankFrom, this.rankN]]; // 예전에 고른 값이 목록에 없으면 붙여 둔다
+      const rankSelect = el("select", { "aria-label": "당첨 순위" },
+        choices.map(([f, n]) => el("option", { value: `${f}:${n}`, selected: f === this.rankFrom && n === this.rankN }, rankLabel(f, n))));
+      rankSelect.addEventListener("change", () => {
+        const [f, n] = rankSelect.value.split(":");
+        this.rankFrom = f; this.rankN = Number(n); this.saveSettings();
+      });
+      const topSelect = el("select", { "aria-label": "결과로 보여 줄 순위" },
+        TOP_CHOICES.map(([n, label]) => el("option", { value: n, selected: n === this.resultTop }, label)));
+      topSelect.addEventListener("change", () => { this.resultTop = Number(topSelect.value); this.saveSettings(); });
+      this.optionInputs = [mapSelect, rankSelect, topSelect];
+      return [mapSelect,
+        el("label", { class: "inline" }, "당첨 ", rankSelect),
+        el("label", { class: "inline", title: "고른 순위까지 모두 들어올 때까지 진행하고 순서를 보여 줍니다" }, "결과 ", topSelect)];
     }
 
     setEntries(entries) {
@@ -257,23 +268,24 @@
       return [...this.arrivals, ...racing];
     }
 
-    /** 규칙상 당첨자를 정한다. 끝까지 진행 모드면 전원이 들어올 때(또는 시간 초과)까지 경주를 이어 간다. */
+    /** 규칙상 당첨자를 정한다. '결과'로 고른 순위까지 들어올 때(또는 시간 초과)까지 경주를 이어 간다. */
     checkResult() {
       const total = this.nameCount();
       const timeout = this.time > TIME_LIMIT;
+      const need = Math.min(total, this.resultTop); // 0이면 당첨자만
       if (!this.winnerName) {
         let winner = rankWinner(this.arrivals, total, this.rankFrom, this.rankN);
         if (!winner && timeout) {
           const place = Math.max(1, Math.min(total, this.rankFrom === "front" ? this.rankN : total - this.rankN + 1));
           winner = this.standings()[place - 1];
         }
-        if (winner) { this.winnerName = winner; if (this.fullRace) this.ui.status(`당첨 확정: ${winner} · 나머지 순위 진행 중`); }
+        if (winner) this.winnerName = winner;
       }
-      const raceOver = !this.fullRace || this.arrivals.length >= total || timeout;
+      const raceOver = this.arrivals.length >= need || timeout;
       if (this.winnerName && raceOver) {
         this.running = false;
         (this.optionInputs || []).forEach((input) => { input.disabled = false; });
-        const result = { name: this.winnerName, order: this.fullRace ? this.standings() : null };
+        const result = { name: this.winnerName, order: need ? this.standings().slice(0, need) : null };
         const resolve = this.resolve;
         setTimeout(() => resolve(result), 1200);
       }

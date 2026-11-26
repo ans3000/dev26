@@ -4,7 +4,7 @@
   const { el, $, $$, store, toast, weightedPick } = Common;
   const Engines = DrawEngines;
   const SAVE_KEY = "draw-v1";
-  const ENGINE_CLASSES = { wheel: Engines.Wheel, garapon: Engines.Garapon, slot: Engines.Slot, pinball: Engines.Pinball, team: Engines.TeamMaker };
+  const ENGINE_CLASSES = { wheel: Engines.Wheel, garapon: Engines.Garapon, slot: Engines.Slot, pinball: Engines.Pinball, ladder: Engines.Ladder, lots: Engines.Lots, team: Engines.TeamMaker };
 
   const saved = store.get(SAVE_KEY, {});
   const state = {
@@ -13,17 +13,28 @@
     noDup: saved.noDup ?? true,
     sound: saved.sound ?? false,
     engineKey: saved.engineKey || "wheel",
+    autoOn: saved.autoOn ?? false,
+    autoCount: saved.autoCount || 5,
     engine: null,
     busy: false,
   };
   const save = () => store.set(SAVE_KEY, {
     entries: state.entries, winners: state.winners, noDup: state.noDup, sound: state.sound, engineKey: state.engineKey,
+    autoOn: state.autoOn, autoCount: state.autoCount,
   });
+  // 자동 진행: 룰렛·가라폰·슬롯(횟수 지정)과 사다리(횟수 없음). 핀볼·제비뽑기·팀 나누기는 없음
+  const autoSupported = () => ["wheel", "garapon", "slot", "ladder"].includes(state.engineKey);
+  const autoActive = () => state.autoOn && autoSupported();
+  const autoHasCount = () => !(state.engine && state.engine.autoNoCount);
+  let autoRun = null; // 자동 추첨 중이면 { cancel }
+
+  /** 당첨된 사람들. 사다리는 한 결과에 여러 명(names), 제비 '꽝'(lose)은 당첨이 아니다. */
+  const wonNames = () => new Set(state.winners.flatMap((w) => (w.lose || w.noPool ? [] : w.names || [w.name]))); // 제비(noPool)는 리스트가 내용이라 제외
 
   /** 아직 추첨 대상인 사람. 중복 방지가 켜져 있으면 당첨자를 뺀다. */
   function remaining() {
     if (!state.noDup) return state.entries;
-    const won = new Set(state.winners.map((w) => w.name));
+    const won = wonNames();
     return state.entries.filter((e) => !won.has(e.name));
   }
 
@@ -50,7 +61,7 @@
   const ui = {
     tick,
     status: (text) => { $("#stageStatus").textContent = text; },
-    requestDraw: (play) => runDraw(play) || Promise.resolve(),
+    requestDraw: (play) => (autoRun ? Promise.resolve() : runDraw(play)), // 자동 추첨 중엔 손잡이 무시
     // 팀 나누기: 명단 전체를 쓴다(결과 리스트에는 남기지 않음)
     allEntries: () => state.entries,
   };
@@ -58,39 +69,96 @@
   // ---------- 그리기 ----------
   const MAX_ROWS = 1000; // 줄마다 입력칸이 있어 너무 많으면 화면이 느려진다
 
-  /** 명단 = 하나의 목록. 줄마다 이름·추첨공을 바로 고치고 ×로 뺀다. */
+  let editing = null; // 고치는 중인 명단 줄 번호
+
+  /** 보기 줄: 번호 · 이름 · (티어/추첨공 배지) · ×. 누르거나 Enter면 그 줄만 입력칸으로 바뀐다. */
+  function viewRow(e, i, { won, showTier, teamMode }) {
+    const badges = [];
+    if (showTier && e.tier) badges.push(el("span", { class: "badge", title: "티어" }, `${e.tier}티어`));
+    if (!teamMode && e.weight > 1) badges.push(el("span", { class: "badge", title: "추첨공 개수" }, `×${e.weight}`));
+    return el("li", {
+      class: `view${state.noDup && won.has(e.name) && !showTier ? " won" : ""}`, tabindex: "0", title: "눌러서 고치기",
+      dataset: { i: String(i) },
+      onclick: () => startEdit(i),
+      onkeydown: (ev) => { if (ev.key === "Enter" && ev.target === ev.currentTarget) { ev.preventDefault(); startEdit(i); } },
+    }, el("span", { class: "no" }, i + 1), el("span", { class: "nm" }, e.name), el("span", { class: "badges" }, badges),
+    el("button", { class: "del", type: "button", title: "빼기", onclick: (ev) => { ev.stopPropagation(); removeEntry(i); } }, "×"));
+  }
+
+  /** 고치는 줄: 이름 · (티어) · 추첨공 입력칸. Enter나 줄 밖으로 나가면 저장, Esc는 취소. */
+  function editRow(e, i, { showTier, teamMode }) {
+    const nameInput = el("input", { type: "text", value: e.name, class: "nm", "aria-label": "이름" });
+    const weightInput = teamMode ? null : el("input", { type: "number", min: "1", max: "10000", value: String(e.weight), title: "추첨공 개수", "aria-label": "추첨공 개수" });
+    const tierSelect = showTier ? el("select", { title: "티어(1이 가장 강함)", "aria-label": "티어" },
+      el("option", { value: "" }, "-"), [1, 2, 3, 4, 5].map((t) => el("option", { value: t, selected: e.tier === t }, String(t)))) : null;
+    const li = el("li", { class: "editing" },
+      el("span", { class: "no" }, i + 1), nameInput, tierSelect, weightInput,
+      el("button", { class: "del", type: "button", title: "빼기", onclick: () => { editing = null; removeEntry(i); } }, "×"));
+    li.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && !ev.isComposing) { ev.preventDefault(); commitEdit(i, li); }
+      if (ev.key === "Escape") { editing = null; renderEntries(); }
+    });
+    // 다른 명단 줄을 눌러 나가면 저장하고 그 줄을 바로 고치게 한다
+    li.addEventListener("focusout", (ev) => {
+      if (li.contains(ev.relatedTarget)) return;
+      const next = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest("#entryList li.view");
+      commitEdit(i, li, next ? state.entries[Number(next.dataset.i)]?.name : null);
+    });
+    return li;
+  }
+
+  function startEdit(i) {
+    editing = i;
+    renderEntries();
+    const input = $("#entryList li.editing input.nm");
+    if (input) { input.focus(); input.select(); }
+  }
+
+  /** 고친 값을 한 번에 저장한다(같은 이름이 되면 추첨공을 합친다). nextName이 있으면 그 줄을 이어서 고친다. */
+  function commitEdit(i, li, nextName = null) {
+    if (editing !== i) return;
+    editing = null;
+    const name = li.querySelector("input.nm").value.trim();
+    if (!name) { removeEntry(i); return; }
+    const { tier, ...rest } = state.entries[i];
+    const entry = { ...rest, name };
+    const weightInput = li.querySelector('input[type="number"]');
+    if (weightInput) entry.weight = Math.max(1, Math.min(10000, Math.floor(Number(weightInput.value) || 1)));
+    const tierSelect = li.querySelector("select");
+    const newTier = tierSelect ? Number(tierSelect.value) || null : tier;
+    if (newTier) entry.tier = newTier;
+    state.entries[i] = entry;
+    state.entries = DrawParse.mergeEntries(state.entries);
+    refreshAll();
+    if (nextName) {
+      const j = state.entries.findIndex((x) => x.name === nextName);
+      if (j >= 0) startEdit(j);
+    }
+  }
+
+  /** 명단 = 하나의 목록. 보기 줄을 눌러 고치고 ×로 뺀다. */
   function renderEntries() {
-    const won = new Set(state.winners.map((w) => w.name));
+    const won = wonNames();
     const total = state.entries.reduce((s, e) => s + e.weight, 0);
     // 팀 나누기는 한 사람 = 한 명이고 모두가 들어가므로 추첨공 개수·중복 당첨 방지가 필요 없다
     const teamMode = Boolean(state.engine && state.engine.isTeam);
+    const lotsMode = Boolean(state.engine && state.engine.ownsPool);
     $("#entryCount").textContent = teamMode ? `${state.entries.length}명`
+      : lotsMode ? `${state.entries.length}개 · 제비 ${total}장`
       : `${state.entries.length}명 · 추첨공 ${total}개 · 남은 ${remaining().length}명`;
     document.body.classList.toggle("team-mode", teamMode); // 설명도 탭에 맞는 것만 보이게
     $("#addWeight").classList.toggle("hidden", teamMode);
-    $("#noDup").closest("label").classList.toggle("hidden", teamMode);
+    $("#noDup").closest("label").classList.toggle("hidden", teamMode || lotsMode); // 제비는 뽑은 장이 상자에서 빠지는 것으로 충분
     $("#resultPanel").classList.toggle("hidden", teamMode); // 팀 편성은 화면의 팀 카드가 곧 결과
     // 팀 나누기 탭에서만 티어 칸을 보여 준다
     const showTier = Boolean(state.engine && state.engine.showsTier);
     $("#entryList").classList.toggle("with-tier", showTier);
     $("#entryList").classList.toggle("team-mode", teamMode);
-    const rows = state.entries.slice(0, MAX_ROWS).map((e, i) => {
-      const nameInput = el("input", { type: "text", value: e.name, class: "nm", "aria-label": "이름" });
-      nameInput.addEventListener("change", () => renameEntry(i, nameInput.value));
-      const weightInput = el("input", { type: "number", min: "1", max: "10000", value: String(e.weight), title: "추첨공 개수", "aria-label": "추첨공 개수" });
-      weightInput.addEventListener("change", () => setWeight(i, weightInput.value));
-      let tierSelect = null;
-      if (showTier) {
-        tierSelect = el("select", { title: "티어(1이 가장 강함)", "aria-label": "티어" },
-          el("option", { value: "" }, "-"), [1, 2, 3, 4, 5].map((t) => el("option", { value: t, selected: e.tier === t }, String(t))));
-        tierSelect.addEventListener("change", () => setTier(i, tierSelect.value));
-      }
-      return el("li", { class: state.noDup && won.has(e.name) && !showTier ? "won" : "" },
-        el("span", { class: "no" }, i + 1), nameInput, tierSelect, teamMode ? null : weightInput,
-        el("button", { class: "del", type: "button", title: "빼기", onclick: () => removeEntry(i) }, "×"));
-    });
+    const opts = { won, showTier, teamMode };
+    if (editing !== null && editing >= state.entries.length) editing = null;
+    const rows = state.entries.slice(0, MAX_ROWS).map((e, i) => (i === editing ? editRow(e, i, opts) : viewRow(e, i, opts)));
     if (state.entries.length > MAX_ROWS) rows.push(el("li", { class: "empty" }, `… 외 ${state.entries.length - MAX_ROWS}명 (추첨에는 모두 들어갑니다)`));
-    if (!rows.length) rows.push(el("li", { class: "empty" }, "명단이 비었습니다. 위 칸에 이름을 넣거나 파일을 올리세요."));
+    if (!rows.length) rows.push(el("li", { class: "empty" }, "리스트가 비었습니다. 위 칸에 이름을 넣거나 파일을 올리세요."));
     $("#entryList").replaceChildren(...rows);
   }
 
@@ -100,23 +168,7 @@
     $("#parseInfo").textContent = info ? `${info} → ${entries.length}명 추가` : "";
     refreshAll();
   }
-  function renameEntry(i, name) {
-    const clean = name.trim();
-    if (!clean) { removeEntry(i); return; }
-    state.entries[i] = { ...state.entries[i], name: clean };
-    state.entries = DrawParse.mergeEntries(state.entries); // 같은 이름이 되면 추첨공을 합친다
-    refreshAll();
-  }
-  function setWeight(i, value) {
-    state.entries[i] = { ...state.entries[i], weight: Math.max(1, Math.min(10000, Math.floor(Number(value) || 1))) };
-    refreshAll();
-  }
   function removeEntry(i) { state.entries.splice(i, 1); refreshAll(); }
-  function setTier(i, value) {
-    const { tier, ...rest } = state.entries[i];
-    state.entries[i] = value ? { ...rest, tier: Number(value) } : rest;
-    save();
-  }
 
   /** 추가 칸의 글을 명단에 넣는다. "이름*3"이 아니면 옆 칸의 추첨공 개수를 쓴다. */
   function addFromText(text) {
@@ -127,15 +179,28 @@
     $("#addName").value = "";
   }
 
-  /** 결과 리스트: 순번 · 이름 · 방식/시간 · ×. 핀볼 '끝까지 진행'이면 전체 순위를 펼쳐 볼 수 있다. */
+  const LOSE = Engines.LOSE || "꽝";
+  /** 결과 한 건의 상세 줄: 사다리는 '이름 → 결과', 핀볼은 순위. 없으면 null. */
+  function detailItems(w) {
+    if (w.pairs) return w.pairs.map(([n, label]) => ({ text: `${n} → ${label}`, win: label !== LOSE }));
+    if (w.order) return w.order.map((n, r) => ({ text: n, rank: `${r + 1}위 ${n}`, win: n === w.name }));
+    return null;
+  }
+  const detailTitle = (w) => (w.pairs ? `사다리 결과 ${w.pairs.length}명` : `순위 ${w.order.length}명`);
+  /** 상세 목록(당첨 강조). 결과 리스트·저장 이미지에서 같이 쓴다. */
+  const detailList = (w, cls) => el("ol", { class: cls }, detailItems(w).map((it) => el("li", { class: it.win ? "win" : "" }, it.text)));
+  /** 제비뽑기는 '이름 · 뽑은 제비'로 보여 준다. */
+  const displayName = (w) => (w.lot ? `${w.lot}번 제비 · ${w.name}` : w.prize ? `${w.name} · ${w.prize}` : w.name);
+
+  /** 결과 리스트: 순번 · 이름 · 방식/시간 · ×. 핀볼 순위·사다리 결과는 펼친 채로 보여 준다. */
   function renderWinners() {
     $("#resultCount").textContent = state.winners.length ? `${state.winners.length}건` : "";
     const rows = state.winners.map((w, i) => el("li", {},
       el("span", { class: "no" }, i + 1),
-      el("span", { class: "nm" }, w.name),
+      el("span", { class: `nm${w.lose ? " lose" : ""}` }, displayName(w)),
       el("span", { class: "meta" }, `${w.method} · ${w.time}`),
       el("button", { class: "del", type: "button", title: "이 결과 지우기", onclick: () => removeResult(i) }, "×"),
-      w.order ? el("details", {}, el("summary", {}, w.method === "팀 나누기" ? "팀 편성 보기" : `전체 순위 ${w.order.length}명`), el("ol", {}, w.order.map((n) => el("li", {}, n)))) : null));
+      detailItems(w) ? el("details", { open: true }, el("summary", {}, detailTitle(w)), detailList(w, "")) : null));
     if (!rows.length) rows.push(el("li", { class: "empty" }, "아직 결과가 없습니다."));
     $("#winnerList").replaceChildren(...rows);
   }
@@ -146,12 +211,16 @@
     refreshAll();
   }
 
-  /** 엑셀에서 바로 열리게 BOM을 붙인 CSV로 내려받는다. */
+  /** 엑셀에서 바로 열리게 BOM을 붙인 CSV로 내려받는다. 순위·사다리 결과가 있으면 한 사람당 한 줄. */
   function downloadCsv() {
     if (!state.winners.length) { toast("결과가 없습니다"); return; }
     const quote = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [["순번", "이름", "방식", "시간", "전체 순위"].map(quote).join(",")]
-      .concat(state.winners.map((w, i) => [i + 1, w.name, w.method, w.time, (w.order || []).join(" > ")].map(quote).join(",")));
+    const rows = state.winners.flatMap((w, i) => {
+      if (w.pairs) return w.pairs.map(([n, label]) => [i + 1, w.method, w.time, "", n, label]);
+      if (w.order) return w.order.map((n, r) => [i + 1, w.method, w.time, r + 1, n, n === w.name ? "당첨" : ""]);
+      return [[i + 1, w.method, w.time, "", w.name, w.prize || "당첨"]];
+    });
+    const lines = [["순번", "방식", "시간", "순위", "이름", "결과"], ...rows].map((r) => r.map(quote).join(","));
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     window.Snapshot.download(blob, `추첨결과_${new Date().toISOString().slice(0, 10)}.csv`);
     toast("CSV를 저장했습니다");
@@ -161,7 +230,8 @@
   function openSaveDialog() {
     if (!state.winners.length) { toast("결과가 없습니다"); return; }
     const list = el("ol", { class: "snap-list" }, state.winners.map((w) =>
-      el("li", {}, el("b", {}, w.name), el("span", {}, [w.method, w.time].filter(Boolean).join(" · ")))));
+      el("li", {}, el("b", {}, displayName(w)), el("span", {}, [w.method, w.time].filter(Boolean).join(" · ")),
+        detailItems(w) ? detailList(w, "order-list snap-order") : null)));
     window.Snapshot.openDialog({
       title: `추첨 결과 · ${state.winners.length}명`, filename: "추첨결과", width: 520,
       nodes: [el("section", { class: "panel" }, list)],
@@ -170,7 +240,7 @@
   }
 
 
-  const METHOD_LABEL = { wheel: "룰렛", garapon: "가라폰", slot: "슬롯머신", pinball: "핀볼" };
+  const METHOD_LABEL = { wheel: "룰렛", garapon: "가라폰", slot: "슬롯머신", pinball: "핀볼", ladder: "사다리타기", lots: "제비뽑기" };
 
   function mountEngine() {
     if (state.engine) state.engine.destroy();
@@ -178,9 +248,9 @@
     state.engine = new ENGINE_CLASSES[state.engineKey]($("#stage"), ui);
     $("#engineOptions").replaceChildren(...(state.engine.options ? state.engine.options() : []));
     $("#engineHelp").textContent = state.engine.help;
+    ui.status(""); // 엔진이 setEntries에서 상태 글(제비 차례 등)을 쓸 수 있게 먼저 비운다
     state.engine.setEntries(remaining());
     setControls("idle");
-    ui.status("");
     renderEntries(); // 티어 칸이 엔진에 따라 생기거나 사라진다
   }
 
@@ -188,24 +258,28 @@
 
   // ---------- 추첨 ----------
   /**
-   * 추첨 한 번을 돌린다. play(preset)은 엔진의 연출을 시작하고 결과(이름 또는 {name, order})로 끝나는 Promise.
-   * 핀볼은 물리로 정하고, 나머지는 가중치(추첨공 수) 비율로 먼저 뽑은 뒤 그 결과로 멈추는 연출을 한다.
+   * 추첨 한 번을 돌린다. play(preset)은 엔진의 연출을 시작하고 결과로 끝나는 Promise.
+   * 결과는 이름 또는 { name, order?(핀볼 순위), names?·pairs?(사다리), prize?·lose?(제비) }.
+   * selfDecides 엔진(핀볼·사다리·제비)은 스스로 정하고, 나머지는 가중치(추첨공 수)로 먼저 뽑은 뒤 그 결과로 멈추는 연출을 한다.
    */
   async function runDraw(play) {
     if (state.busy) return;
     const pool = remaining();
-    if (!pool.length) { toast(state.entries.length ? "남은 참가자가 없습니다. 결과를 초기화하세요" : "명단을 먼저 넣어 주세요"); return; }
+    const ownsPool = Boolean(state.engine.ownsPool); // 제비뽑기: 리스트가 제비 내용이라 '남은 사람'을 따지지 않는다
+    if (!state.entries.length) { toast("리스트를 먼저 넣어 주세요"); return; }
+    if (!ownsPool && !pool.length) { toast("남은 참가자가 없습니다. 결과를 초기화하세요"); return; }
     state.busy = true;
     setControls("running");
-    const preset = state.engineKey === "pinball" ? null : weightedPick(pool, (e) => e.weight);
+    const preset = state.engine.selfDecides ? null : weightedPick(pool, (e) => e.weight);
     try {
       const result = await play(preset);
-      const { name, order } = typeof result === "string" ? { name: result, order: null } : result;
-      state.winners.push({ name, method: METHOD_LABEL[state.engineKey], time: new Date().toLocaleTimeString(), order: order || null });
+      const record = { ...(typeof result === "string" ? { name: result } : result), method: METHOD_LABEL[state.engineKey], time: new Date().toLocaleTimeString() };
+      state.winners.push(record);
       save();
       renderWinners();
       renderEntries();
-      showWinner(name, order);
+      showResult(record);
+      return true;
     } finally {
       state.busy = false;
       setControls("idle");
@@ -214,6 +288,8 @@
 
   /** START 한 번: 돌기 시작. 다시 누르면(STOP) 멈추기 시작한다(룰렛·슬롯). */
   function onStartButton() {
+    if (autoRun) { autoRun.cancel = true; setControls("running"); return; } // 지금 추첨까지만 하고 멈춘다
+    if (!state.busy && autoActive()) { runAuto(); return; }
     if (!state.busy) {
       state.engine.setEntries(remaining());
       runDraw((preset) => state.engine.start(preset));
@@ -224,25 +300,63 @@
     }
   }
 
+  // ---------- 자동 추첨 ----------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /** 엔진을 사람 손 없이 한 번 돌린다: 룰렛·슬롯은 잠시 뒤 스스로 STOP, 가라폰은 드럼을 저절로 돌린다. */
+  function autoPlay(preset) {
+    const engine = state.engine;
+    const play = engine.autoStart ? engine.autoStart(preset) : engine.start(preset);
+    if (engine.canStop) setTimeout(() => engine.stop(), 1200 + Math.random() * 800);
+    return play;
+  }
+
+  /** START 한 번으로 정한 횟수만큼 연달아 추첨. 사이사이 당첨 팝업은 저절로 닫히고 마지막 것만 남는다. */
+  async function runAuto() {
+    const total = autoHasCount() ? state.autoCount : 1; // 사다리는 한 판
+    autoRun = { cancel: false };
+    setControls("auto");
+    let done = 0;
+    try {
+      for (let i = 0; i < total && !autoRun.cancel; i++) {
+        closeWinner(); // 이전 팝업을 닫고 엔진에 남은 명단을 다시 넣는다
+        if (!(await runDraw(autoPlay))) break; // 남은 사람이 없으면 runDraw가 알려 주고 멈춘다
+        done++;
+        if (i < total - 1 && !autoRun.cancel) await sleep(1600); // 당첨 팝업을 잠깐 보여 준다
+      }
+    } finally {
+      autoRun = null;
+      setControls("idle");
+    }
+    if (done && autoHasCount()) toast(`자동 추첨 ${done}회 완료`);
+  }
+
   function setControls(mode) {
+    if (autoRun) mode = autoRun.cancel ? "running" : "auto"; // 자동 중엔 언제든 '자동 중지'를 누를 수 있게
     const start = $("#startBtn");
-    start.classList.toggle("hidden", Boolean(state.engine.noButton));
-    start.textContent = mode === "stoppable" ? "STOP" : "START";
+    start.classList.toggle("hidden", Boolean(state.engine.noButton) && !autoActive());
+    start.textContent = mode === "auto" ? "자동 중지" : mode === "stoppable" ? "STOP" : "START";
     start.disabled = mode === "running";
+    $("#autoControls").classList.toggle("hidden", !autoSupported());
+    $("#autoCountWrap").classList.toggle("hidden", !state.autoOn || !autoHasCount()); // 횟수는 '자동'을 켰을 때만
+    $("#autoOn").disabled = mode !== "idle";
+    $("#autoCount").disabled = mode !== "idle";
     const running = mode !== "idle";
     $$("#engineTabs button").forEach((b) => { b.disabled = running; });
     $("#addBtn").disabled = running;
     $("#fileInput").disabled = running;
   }
 
-  // ---------- 당첨 팝업 + 꽃가루 ----------
-  function showWinner(name, order) {
-    $("#winnerName").textContent = name;
-    // 핀볼 '끝까지 진행'이면 전체 순위도 보여 준다
-    $("#orderList").classList.toggle("hidden", !order);
-    $("#orderList").replaceChildren(...(order || []).map((n) => el("li", { class: n === name ? "win" : "" }, n)));
+  // ---------- 결과 팝업 + 꽃가루 ----------
+  function showResult(w) {
+    $("#resultLabel").textContent = w.lot ? `결과 · ${w.lot}번 제비` : w.prize ? `결과 · ${w.name}` : "결과";
+    $("#winnerName").textContent = w.prize || w.name;
+    // 핀볼 순위·사다리 결과가 있으면 목록도 보여 준다
+    const items = detailItems(w);
+    $("#orderList").classList.toggle("hidden", !items);
+    $("#orderList").replaceChildren(...(items || []).map((it) => el("li", { class: it.win ? "win" : "" }, it.text)));
     $("#winnerModal").classList.remove("hidden");
-    confetti();
+    if (!w.lose) confetti();
     $("#closeModal").focus();
   }
   function closeWinner() {
@@ -294,19 +408,29 @@
       if (/[\n\r\t]/.test(text)) { e.preventDefault(); addFromText(text); }
     });
     $("#clearNames").addEventListener("click", () => {
-      if (state.entries.length && !confirm("명단을 전부 지울까요?")) return;
+      if (state.entries.length && !confirm("리스트를 전부 지울까요?")) return;
       state.entries = []; $("#parseInfo").textContent = ""; refreshAll();
     });
     $("#fileInput").addEventListener("change", (e) => { if (e.target.files[0]) onFile(e.target.files[0]); e.target.value = ""; });
     $("#noDup").addEventListener("change", (e) => { state.noDup = e.target.checked; refreshAll(); });
     $("#sound").addEventListener("change", (e) => { state.sound = e.target.checked; save(); });
+    $("#autoOn").checked = state.autoOn;
+    $("#autoCount").value = state.autoCount;
+    $("#autoOn").addEventListener("change", (e) => { state.autoOn = e.target.checked; save(); if (!state.busy) setControls("idle"); });
+    $("#autoCount").addEventListener("change", (e) => {
+      state.autoCount = Math.max(1, Math.min(100, Math.floor(Number(e.target.value) || 1)));
+      e.target.value = state.autoCount; save();
+    });
     $("#resetWinners").addEventListener("click", () => {
       if (state.busy || !state.winners.length || !confirm("결과를 모두 지울까요? 모든 사람이 다시 추첨 대상이 됩니다.")) return;
       state.winners = []; refreshAll();
     });
     $("#saveWinners").addEventListener("click", openSaveDialog);
     $("#copyWinners").addEventListener("click", async () => {
-      const text = state.winners.map((w, i) => `${i + 1}. ${w.name}`).join("\n");
+      const text = state.winners.map((w, i) => {
+        const items = detailItems(w);
+        return `${i + 1}. ${displayName(w)}` + (items ? "\n" + items.map((it) => `   ${it.rank || it.text}`).join("\n") : "");
+      }).join("\n");
       try { await navigator.clipboard.writeText(text); toast("결과 목록을 복사했습니다"); } catch { toast("복사하지 못했습니다"); }
     });
     $$("#engineTabs button").forEach((b) => b.addEventListener("click", () => {

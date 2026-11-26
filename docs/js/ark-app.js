@@ -9,7 +9,7 @@
 
   const saved = store.get(SAVE_KEY, {});
   const state = {
-    mode: location.hash === '#is' ? 'is' : saved.mode || 'op',
+    mode: location.hash === '#is' ? 'is' : location.hash === '#op' ? 'op' : saved.mode || 'op',
     filter: { ...Core.emptyFilter(), ...(saved.filter || {}) },
     missions: saved.missions || [],
     teamSize: saved.teamSize || 12,
@@ -393,6 +393,11 @@
         renderMode();
       }),
     );
+    // 상단 '명일방주' 메뉴에서 같은 페이지의 다른 탭(#op/#is)을 고르면 바로 바꾼다
+    window.addEventListener('hashchange', () => {
+      const mode = location.hash === '#is' ? 'is' : location.hash === '#op' ? 'op' : null;
+      if (mode && mode !== state.mode) { state.mode = mode; save(); renderMode(); }
+    });
     $('#includeCn').addEventListener('change', (e) => {
       state.filter.includeCn = e.target.checked;
       changed();

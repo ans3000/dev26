@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>추첨기 — 룰렛 · 가라폰 · 슬롯머신 · 핀볼 | LAB26</title>
+  <title>뽑기 — 룰렛 · 가라폰 · 슬롯머신 · 핀볼 · 사다리타기 · 제비뽑기 | LAB26</title>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/draw.css">
   <script src="js/common.js"></script>
@@ -12,14 +12,14 @@
 <body>
   <main>
     <div class="page-title">
-      <h1>추첨기</h1>
-      <p class="muted">명단을 붙여 넣거나 txt · csv · 엑셀(xlsx) 파일을 올리고, 원하는 방식으로 추첨하세요.</p>
+      <h1>뽑기</h1>
+      <p class="muted">리스트를 붙여 넣거나 txt · csv · 엑셀(xlsx) 파일을 올리고, 원하는 방식으로 추첨하세요.</p>
     </div>
     <div class="grid-2">
       <aside>
-        <section class="panel">
+        <section class="panel" id="entryPanel">
           <div class="row" style="justify-content:space-between">
-            <h2 style="margin:0">참가자 명단</h2>
+            <h2 style="margin:0">리스트</h2>
             <span class="count-badge" id="entryCount"></span>
           </div>
           <div class="row add-row">
@@ -47,7 +47,7 @@
               <p><b>csv · 엑셀(xlsx)</b>: 첫 번째 시트에서 머리글이 <code>이름 · 성명 · name · 닉네임 · 참가자 · 아이디</code>인 열을 이름으로 씁니다. 머리글이 없으면 글자가 가장 많은 열을 이름으로 봅니다.</p>
               <p class="draw-only">추첨공(가중치): 머리글에 <code>추첨 · 응모 · 횟수 · 개수 · 공 · 티켓 · count</code>가 들어간 숫자 열, 없으면 이름 바로 오른쪽(또는 왼쪽)의 숫자 열. 비어 있으면 모두 1개.</p>
               <p class="team-only">티어: 머리글이 <code>티어 · tier · 등급 · 랭크</code>인 열(1~5). 없으면 티어 미지정.</p>
-              <p>전화번호처럼 생긴 값과 <code>전화 · 연락처 · 번호</code> 열은 쓰지 않습니다.<span class="draw-only"> 같은 이름은 추첨공을 합칩니다.</span><span class="team-only"> 같은 이름은 한 명으로 칩니다.</span> 파일을 올리면 지금 명단에 더해집니다. 옛 .xls는 .xlsx나 .csv로 저장해 올려 주세요.</p>
+              <p>전화번호처럼 생긴 값과 <code>전화 · 연락처 · 번호</code> 열은 쓰지 않습니다.<span class="draw-only"> 같은 이름은 추첨공을 합칩니다.</span><span class="team-only"> 같은 이름은 한 명으로 칩니다.</span> 파일을 올리면 지금 리스트에 더해집니다. 옛 .xls는 .xlsx나 .csv로 저장해 올려 주세요.</p>
             </div>
           </details>
         </section>
@@ -71,11 +71,17 @@
           <button type="button" data-engine="garapon">가라폰</button>
           <button type="button" data-engine="slot">슬롯머신</button>
           <button type="button" data-engine="pinball">핀볼</button>
+          <button type="button" data-engine="ladder">사다리타기</button>
+          <button type="button" data-engine="lots">제비뽑기</button>
           <button type="button" data-engine="team">팀 나누기</button>
         </div>
         <div class="panel stage-panel">
           <div class="row stage-controls">
             <button class="btn primary big" type="button" id="startBtn">START</button>
+            <span class="row auto-controls" id="autoControls" title="START 한 번으로 자동 진행">
+              <label class="inline"><input type="checkbox" id="autoOn"> 자동</label>
+              <span id="autoCountWrap"><input type="number" id="autoCount" min="1" max="100" value="5" aria-label="자동 추첨 횟수">회</span>
+            </span>
             <span id="engineOptions" class="row"></span>
             <span class="muted" id="stageStatus"></span>
           </div>
@@ -89,7 +95,7 @@
   <div class="modal hidden" id="winnerModal" role="dialog" aria-modal="true" aria-labelledby="winnerName">
     <canvas id="confetti"></canvas>
     <div class="modal-card">
-      <div class="muted">당첨!</div>
+      <div class="muted" id="resultLabel">결과</div>
       <div class="winner-name" id="winnerName"></div>
       <ol class="order-list hidden" id="orderList"></ol>
       <button class="btn primary" type="button" id="closeModal">확인</button>
@@ -100,6 +106,7 @@
   <script src="js/draw-engines.js"></script>
   <script src="js/draw-pinball-maps.js"></script>
   <script src="js/draw-pinball.js"></script>
+  <script src="js/draw-ladder.js"></script>
   <script src="js/team-core.js"></script>
   <script src="js/draw-team.js"></script>
   <script src="js/draw-app.js"></script>

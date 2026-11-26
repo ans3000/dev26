@@ -112,7 +112,7 @@
       ctx.lineWidth = 3; ctx.strokeStyle = "#d9dce3"; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx - 16, 6); ctx.lineTo(cx + 16, 6); ctx.lineTo(cx, 48); ctx.closePath();
       ctx.fillStyle = "#ff9aa2"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
-      if (!segs.length) { ctx.fillStyle = "#888"; ctx.font = "16px sans-serif"; ctx.textAlign = "center"; ctx.fillText("명단을 넣어 주세요", cx, cy + 60); }
+      if (!segs.length) { ctx.fillStyle = "#888"; ctx.font = "16px sans-serif"; ctx.textAlign = "center"; ctx.fillText("리스트를 넣어 주세요", cx, cy + 60); }
     }
 
     start(winner) {
@@ -410,6 +410,20 @@
       return new Promise((resolve) => setTimeout(() => resolve(winner.name), 1600));
     }
 
+    /** 자동 추첨: 손잡이 대신 드럼을 잠깐 돌린 뒤 공을 내보낸다. */
+    autoStart(winner) {
+      this.releasing = true; // 도는 동안 손잡이를 못 잡게
+      this.out = null;
+      const until = performance.now() + 1400;
+      return new Promise((resolve) => {
+        const spin = () => {
+          if (performance.now() < until) { this.omega = 9; this.ui.tick(); this.spinTimer = setTimeout(spin, 60); return; }
+          resolve(this.release(winner).finally(() => { this.releasing = false; }));
+        };
+        spin();
+      });
+    }
+
     exitPoint() { return { x: this.cx + this.R * 0.62, y: this.cy + this.R * 0.82 }; }
 
 
@@ -511,7 +525,7 @@
       this.raf = requestAnimationFrame(this.loop);
     }
 
-    destroy() { cancelAnimationFrame(this.raf); }
+    destroy() { cancelAnimationFrame(this.raf); clearTimeout(this.spinTimer); }
   }
 
   function pickIndexByWeight(entries, fraction) {
