@@ -1,118 +1,160 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>명일방주 랜덤 편성 · 통합 전략 뽑기 | LAB26</title>
-  <link rel="stylesheet" href="css/style.css">
-  <script src="js/common.js"></script>
-</head>
-<body>
-  <main>
-    <div class="page-title">
-      <h1>명일방주 랜덤 편성</h1>
-      <p class="muted">필터와 미션을 걸고 랜덤 편성(1~12명) 또는 통합 전략 모집(1명)을 무작위로 뽑습니다.</p>
-    </div>
-    <div class="tabs" id="modeTabs">
-      <button type="button" data-mode="op">랜덤 편성</button>
-      <button type="button" data-mode="is">통합 전략 뽑기</button>
-    </div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>명일방주 랜덤 편성 · 통합 전략 뽑기 | LAB26</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="page-title">
+        <h1>명일방주 랜덤 편성</h1>
+        <p class="muted">
+          필터와 미션을 걸고 랜덤 편성(1~12명) 또는 통합 전략 모집(1명)을 무작위로 뽑습니다.
+        </p>
+      </div>
+      <div class="tabs" id="modeTabs">
+        <button type="button" data-mode="op">랜덤 편성</button>
+        <button type="button" data-mode="is">통합 전략 뽑기</button>
+      </div>
 
-    <div class="grid-2">
-      <aside>
-        <section class="panel">
-          <div class="row" style="justify-content:space-between">
-            <h2 style="margin:0">조건 필터 <span class="count-badge" id="poolCount"></span></h2>
-            <div class="row">
-              <button class="btn small" type="button" id="foldAll">모두 접기</button>
-              <button class="btn small danger" type="button" id="resetFilter">초기화</button>
-            </div>
-          </div>
-          <p class="muted" style="margin:.3rem 0 .6rem">같은 항목 안은 '또는', 다른 항목끼리는 '그리고'. 아무것도 안 고르면 전부.</p>
-          <div id="filterBox"></div>
-          <div class="row" style="margin-top:.4rem">
-            <label class="inline"><input type="checkbox" id="includeCn"> 중국 선행 오퍼레이터 포함</label>
-            <label class="inline"><input type="checkbox" id="includeCollab"> 콜라보 포함</label>
-          </div>
-          <div id="excludeBox" style="margin-top:.6rem"></div>
-        </section>
-
-        <section class="panel">
-          <h2>미션</h2>
-          <div class="row">
-            <select id="missionCount" aria-label="미션 개수">
-              <option value="1">1개</option><option value="2">2개</option><option value="3" selected>3개</option>
-              <option value="4">4개</option><option value="5">5개</option>
-            </select>
-            <button class="btn gold" type="button" id="rollMissions">랜덤 미션 받기</button>
-            <button class="btn small" type="button" id="clearMissions">비우기</button>
-          </div>
-          <p class="muted" id="missionPoolInfo"></p>
-          <ul class="mission-list" id="missionList"></ul>
-          <button class="btn small" type="button" id="applyAllMissions">필터로 옮길 수 있는 미션 모두 적용</button>
-
-          <details class="fold" style="margin-top:.7rem">
-            <summary>미션 직접 만들기</summary>
-            <div class="fold-body">
+      <div class="grid-2">
+        <aside>
+          <section class="panel">
+            <div class="row" style="justify-content: space-between">
+              <h2 style="margin: 0">조건 필터 <span class="count-badge" id="poolCount"></span></h2>
               <div class="row">
-                <select id="mkKind">
-                  <option value="must">이 오퍼레이터 편성하기</option>
-                  <option value="mustNot">이 오퍼레이터 편성하지 않기</option>
-                  <option value="ban">이 조건 편성하지 않기</option>
-                  <option value="only">이 조건만 편성하기</option>
-                  <option value="min">이 조건 최소 N명</option>
-                  <option value="max">이 조건 최대 N명</option>
-                  <option value="uniqueClass">클래스 모두 다르게</option>
-                </select>
+                <button class="btn small" type="button" id="foldAll">모두 접기</button>
+                <button class="btn small danger" type="button" id="resetFilter">초기화</button>
               </div>
-              <div class="row" style="margin-top:.4rem" id="mkOpRow">
-                <input type="text" id="mkOp" list="opNames" placeholder="오퍼레이터 이름" style="flex:1">
-                <datalist id="opNames"></datalist>
-              </div>
-              <div class="row hidden" style="margin-top:.4rem" id="mkCondRow">
-                <select id="mkField"></select>
-                <select id="mkValue" style="flex:1"></select>
-                <input type="number" id="mkCount" min="0" max="12" value="1" style="width:70px" title="N명">
-              </div>
-              <button class="btn small primary" type="button" id="mkAdd" style="margin-top:.5rem">미션 추가</button>
             </div>
-          </details>
+            <p class="muted" style="margin: 0.3rem 0 0.6rem">
+              같은 항목 안은 '또는', 다른 항목끼리는 '그리고'. 아무것도 안 고르면 전부.
+            </p>
+            <div id="filterBox"></div>
+            <div class="row" style="margin-top: 0.4rem">
+              <label class="inline"
+                ><input type="checkbox" id="includeCn" /> 중국 선행 오퍼레이터 포함</label
+              >
+              <label class="inline"><input type="checkbox" id="includeCollab" /> 콜라보 포함</label>
+            </div>
+            <div id="excludeBox" style="margin-top: 0.6rem"></div>
+          </section>
+
+          <section class="panel">
+            <h2>미션</h2>
+            <div class="row">
+              <select id="missionCount" aria-label="미션 개수">
+                <option value="1">1개</option>
+                <option value="2">2개</option>
+                <option value="3" selected>3개</option>
+                <option value="4">4개</option>
+                <option value="5">5개</option>
+              </select>
+              <button class="btn gold" type="button" id="rollMissions">랜덤 미션 받기</button>
+              <button class="btn small" type="button" id="clearMissions">비우기</button>
+            </div>
+            <p class="muted" id="missionPoolInfo"></p>
+            <ul class="mission-list" id="missionList"></ul>
+            <button class="btn small" type="button" id="applyAllMissions">
+              필터로 옮길 수 있는 미션 모두 적용
+            </button>
+
+            <details class="fold" style="margin-top: 0.7rem">
+              <summary>미션 직접 만들기</summary>
+              <div class="fold-body">
+                <div class="row">
+                  <select id="mkKind">
+                    <option value="must">이 오퍼레이터 편성하기</option>
+                    <option value="mustNot">이 오퍼레이터 편성하지 않기</option>
+                    <option value="ban">이 조건 편성하지 않기</option>
+                    <option value="only">이 조건만 편성하기</option>
+                    <option value="min">이 조건 최소 N명</option>
+                    <option value="max">이 조건 최대 N명</option>
+                    <option value="uniqueClass">클래스 모두 다르게</option>
+                  </select>
+                </div>
+                <div class="row" style="margin-top: 0.4rem" id="mkOpRow">
+                  <input
+                    type="text"
+                    id="mkOp"
+                    list="opNames"
+                    placeholder="오퍼레이터 이름"
+                    style="flex: 1"
+                  />
+                  <datalist id="opNames"></datalist>
+                </div>
+                <div class="row hidden" style="margin-top: 0.4rem" id="mkCondRow">
+                  <select id="mkField"></select>
+                  <select id="mkValue" style="flex: 1"></select>
+                  <input
+                    type="number"
+                    id="mkCount"
+                    min="0"
+                    max="12"
+                    value="1"
+                    style="width: 70px"
+                    title="N명"
+                  />
+                </div>
+                <button
+                  class="btn small primary"
+                  type="button"
+                  id="mkAdd"
+                  style="margin-top: 0.5rem"
+                >
+                  미션 추가
+                </button>
+              </div>
+            </details>
+          </section>
+        </aside>
+
+        <section>
+          <div class="panel" id="opPanel">
+            <div class="muted" style="margin-bottom: 0.3rem">
+              클래스 (여러 개 선택 가능 · 비우면 전체)
+            </div>
+            <div class="chips" id="opClassBox" style="margin-bottom: 0.8rem"></div>
+            <div class="row">
+              <label class="inline"
+                >인원
+                <select id="teamSize"></select>
+              </label>
+              <button class="btn primary big" type="button" id="drawTeam">편성 뽑기</button>
+              <span class="muted">카드를 누르면 그 칸만 다시 뽑습니다.</span>
+            </div>
+            <ul class="mission-list" id="missionCheck"></ul>
+            <div class="cards" id="teamCards" style="margin-top: 0.8rem"></div>
+          </div>
+
+          <div class="panel hidden" id="isPanel">
+            <h2>모집권 <span class="count-badge">여러 개 선택 가능 · 비우면 아무 클래스</span></h2>
+            <div class="chips" id="ticketBox"></div>
+            <p class="muted">
+              통합 전략에서는 왼쪽 필터의 '클래스'는 쓰지 않고 모집권 클래스만 봅니다. 레어도·소속
+              등 다른 필터는 그대로 적용됩니다.
+            </p>
+            <div class="row" style="margin-top: 0.8rem">
+              <button class="btn primary big" type="button" id="recruit">모집</button>
+              <button class="btn small danger" type="button" id="newRun">초기화</button>
+            </div>
+            <div id="recruitResult" style="margin-top: 1rem"></div>
+            <h2 style="margin-top: 1rem">
+              이번 런 모집 목록 <span class="count-badge" id="rosterCount"></span>
+            </h2>
+            <p class="muted">
+              모집한 오퍼레이터는 다시 나오지 않습니다. 카드를 누르면 목록에서 뺍니다.
+            </p>
+            <div class="cards" id="rosterCards"></div>
+          </div>
         </section>
-      </aside>
-
-      <section>
-        <div class="panel" id="opPanel">
-          <div class="muted" style="margin-bottom:.3rem">클래스 (여러 개 선택 가능 · 비우면 전체)</div>
-          <div class="chips" id="opClassBox" style="margin-bottom:.8rem"></div>
-          <div class="row">
-            <label class="inline">인원
-              <select id="teamSize"></select>
-            </label>
-            <button class="btn primary big" type="button" id="drawTeam">편성 뽑기</button>
-            <span class="muted">카드를 누르면 그 칸만 다시 뽑습니다.</span>
-          </div>
-          <ul class="mission-list" id="missionCheck"></ul>
-          <div class="cards" id="teamCards" style="margin-top:.8rem"></div>
-        </div>
-
-        <div class="panel hidden" id="isPanel">
-          <h2>모집권 <span class="count-badge">여러 개 선택 가능 · 비우면 아무 클래스</span></h2>
-          <div class="chips" id="ticketBox"></div>
-          <p class="muted">통합 전략에서는 왼쪽 필터의 '클래스'는 쓰지 않고 모집권 클래스만 봅니다. 레어도·소속 등 다른 필터는 그대로 적용됩니다.</p>
-          <div class="row" style="margin-top:.8rem">
-            <button class="btn primary big" type="button" id="recruit">모집</button>
-            <button class="btn small danger" type="button" id="newRun">새 런</button>
-          </div>
-          <div id="recruitResult" style="margin-top:1rem"></div>
-          <h2 style="margin-top:1rem">이번 런 모집 목록 <span class="count-badge" id="rosterCount"></span></h2>
-          <p class="muted">모집한 오퍼레이터는 다시 나오지 않습니다. 카드를 누르면 목록에서 뺍니다.</p>
-          <div class="cards" id="rosterCards"></div>
-        </div>
-      </section>
-    </div>
-  </main>
-  <script src="data/operators.js"></script>
-  <script src="js/ark-core.js"></script>
-  <script src="js/ark-app.js"></script>
-</body>
+      </div>
+    </main>
+    <script src="data/operators.js"></script>
+    <script src="js/ark-core.js"></script>
+    <script src="js/ark-app.js"></script>
+  </body>
 </html>
