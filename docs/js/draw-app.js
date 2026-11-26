@@ -61,7 +61,8 @@
   const ui = {
     tick,
     status: (text) => { $("#stageStatus").textContent = text; },
-    requestDraw: (play) => (autoRun ? Promise.resolve() : runDraw(play)), // 자동 추첨 중엔 손잡이 무시
+    // 자동 추첨 중엔 손잡이 무시. 시작 전에 엔진을 남은 리스트로 맞춘다(제비는 리스트가 그대로면 그대로 둔다)
+    requestDraw: (play) => { if (autoRun) return Promise.resolve(); if (!state.busy) state.engine.setEntries(remaining()); return runDraw(play); },
     // 팀 나누기: 명단 전체를 쓴다(결과 리스트에는 남기지 않음)
     allEntries: () => state.entries,
   };
@@ -311,7 +312,7 @@
     return play;
   }
 
-  /** START 한 번으로 정한 횟수만큼 연달아 추첨. 사이사이 당첨 팝업은 저절로 닫히고 마지막 것만 남는다. */
+  /** START 한 번으로 정한 횟수만큼 연달아 추첨. 결과는 그때그때 결과 리스트에 쌓인다. */
   async function runAuto() {
     const total = autoHasCount() ? state.autoCount : 1; // 사다리는 한 판
     autoRun = { cancel: false };
@@ -319,10 +320,10 @@
     let done = 0;
     try {
       for (let i = 0; i < total && !autoRun.cancel; i++) {
-        closeWinner(); // 이전 팝업을 닫고 엔진에 남은 명단을 다시 넣는다
+        state.engine.setEntries(remaining()); // 엔진에 남은 리스트를 다시 넣는다
         if (!(await runDraw(autoPlay))) break; // 남은 사람이 없으면 runDraw가 알려 주고 멈춘다
         done++;
-        if (i < total - 1 && !autoRun.cancel) await sleep(1600); // 당첨 팝업을 잠깐 보여 준다
+        if (i < total - 1 && !autoRun.cancel) await sleep(1600); // 결과를 잠깐 보여 준다
       }
     } finally {
       autoRun = null;
@@ -347,42 +348,12 @@
     $("#fileInput").disabled = running;
   }
 
-  // ---------- 결과 팝업 + 꽃가루 ----------
+  // ---------- 결과 알림(팝업 없음) ----------
+  /** 결과는 팝업 대신 START 옆 상태 줄에 적고, 결과 리스트의 새 줄을 잠깐 반짝여 보여 준다. */
   function showResult(w) {
-    $("#resultLabel").textContent = w.lot ? `결과 · ${w.lot}번 제비` : w.prize ? `결과 · ${w.name}` : "결과";
-    $("#winnerName").textContent = w.prize || w.name;
-    // 핀볼 순위·사다리 결과가 있으면 목록도 보여 준다
-    const items = detailItems(w);
-    $("#orderList").classList.toggle("hidden", !items);
-    $("#orderList").replaceChildren(...(items || []).map((it) => el("li", { class: it.win ? "win" : "" }, it.text)));
-    $("#winnerModal").classList.remove("hidden");
-    if (!w.lose) confetti();
-    $("#closeModal").focus();
-  }
-  function closeWinner() {
-    $("#winnerModal").classList.add("hidden");
-    state.engine.setEntries(remaining());
-  }
-
-  function confetti() {
-    const canvas = $("#confetti");
-    const ctx = canvas.getContext("2d");
-    canvas.width = innerWidth; canvas.height = innerHeight;
-    const pieces = Array.from({ length: 160 }, () => ({
-      x: innerWidth / 2, y: innerHeight / 2, vx: (Math.random() - 0.5) * 16, vy: Math.random() * -16 - 4,
-      size: 5 + Math.random() * 6, color: `hsl(${Math.random() * 360} 85% 60%)`, spin: Math.random() * 6,
-    }));
-    let frame = 0;
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      for (const p of pieces) {
-        p.vy += 0.35; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.spin += 0.2;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.spin); ctx.fillStyle = p.color; ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2); ctx.restore();
-      }
-      if (++frame < 180 && !$("#winnerModal").classList.contains("hidden")) requestAnimationFrame(draw);
-      else ctx.clearRect(0, 0, canvas.width, canvas.height);
-    };
-    draw();
+    ui.status(`결과: ${displayName(w)}`);
+    const row = $("#winnerList li:last-child");
+    if (row) { row.classList.add("fresh"); row.scrollIntoView({ block: "nearest" }); }
   }
 
   // ---------- 파일 ----------
@@ -440,9 +411,6 @@
       state.engineKey = b.dataset.engine; mountEngine(); refreshAll();
     }));
     $("#startBtn").addEventListener("click", onStartButton);
-    $("#closeModal").addEventListener("click", closeWinner);
-    $("#winnerModal").addEventListener("click", (e) => { if (e.target.id === "winnerModal") closeWinner(); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#winnerModal").classList.contains("hidden")) closeWinner(); });
   }
 
   bindEvents();
