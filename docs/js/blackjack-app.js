@@ -89,7 +89,10 @@
     const dealerScore = !s.dealer.length ? "" : playing ? `${B.score([s.dealer[0]]).total} + ?` : String(B.score(s.dealer.slice(0, shown)).total);
 
     const table = $("#table");
-    table.replaceChildren(
+    if (!s.dealer.length) { // 첫 판 전: 가운데에 베팅 금액만
+      table.replaceChildren(el("div", { class: "bj-empty" }, el("span", {}, "베팅"), el("b", {}, `${bet}칩`),
+        el("small", {}, "아래 칩을 눌러 금액을 정하고 시작하세요")));
+    } else table.replaceChildren(
       el("div", { class: "bj-row" }, el("div", { class: "bj-label" }, "딜러(컴퓨터)", dealerScore ? el("b", {}, dealerScore) : null),
         el("div", { class: "bj-cards" }, dealerCards)),
       el("div", { class: "bj-hands" }, s.hands.map((h, i) => {

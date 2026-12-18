@@ -8,49 +8,55 @@
     <link rel="stylesheet" href="css/games.css" />
     <script src="js/common.js"></script>
   </head>
-  <body>
+  <body class="game-page">
     <main>
-      <div class="page-title">
+      <div class="game-top">
         <h1>증강 장기</h1>
-        <p class="muted">매 턴 증강 카드로 장기말에 능력을 붙이거나 판에 함정·성역을 깔고, 초(파랑)로 한(빨강) 컴퓨터와 둡니다.</p>
+        <p class="game-status" id="status"></p>
+        <div class="game-actions">
+          <button class="btn" type="button" id="passBtn">한수쉼</button>
+          <button class="btn" type="button" id="undoBtn">무르기</button>
+          <button class="btn primary" type="button" id="newBtn">새 게임</button>
+          <button class="icon-btn" type="button" data-dialog="#settings" title="설정·규칙" aria-label="설정">⚙</button>
+        </div>
       </div>
-      <div class="game-wrap">
-        <section class="panel">
-          <p class="game-status" id="status"></p>
+      <div class="game-layout">
+        <section class="game-board tall">
           <div class="janggi-board" id="board"></div>
         </section>
-        <aside class="panel game-side">
-          <div class="row">
-            <label>내 차림 <select id="setup"><option>마상상마</option><option>상마마상</option><option>마상마상</option><option>상마상마</option></select></label>
-            <label>난이도 <select id="level"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
-            <label>증강 <select id="augMode"><option value="on">매 턴</option><option value="off">끄기(일반 규칙)</option></select></label>
-          </div>
-          <div class="row">
-            <button class="btn primary" type="button" id="newBtn">새 게임</button>
-            <button class="btn" type="button" id="undoBtn">무르기</button>
-            <button class="btn" type="button" id="passBtn">한수쉼</button>
-          </div>
-          <h2>이번 턴 증강</h2>
+        <aside class="game-side panel">
           <div class="aug-panel" id="augPanel"></div>
-          <p class="muted" id="points"></p>
-          <h2>기보</h2>
+          <p class="muted small" id="points"></p>
           <ol class="move-log" id="log"></ol>
-          <details class="fold">
-            <summary>규칙</summary>
-            <div class="fold-body"><ul class="game-rules">
-              <li>매 턴 수를 두기 전에 증강 카드 3장 중 하나를 고릅니다(건너뛸 수도 있음). 컴퓨터도 매 턴 증강을 씁니다.</li>
-              <li>말 능력 — 🐎 도약: L자로 뛰어넘기 · 👣 만보: 8방향 한 칸 · 💨 질주: 직선 3칸 · ⚔️ 사선: 대각선 2칸 · 🛡️ 철갑: 상대 두 턴 동안 잡히지 않음. 능력은 말이 움직여도 따라가고, 여러 개 쌓을 수 있습니다.</li>
-              <li>⬆️ 진급: 말이 한 단계 강해집니다 · ➕ 증원: 내 진영 빈칸에 졸(폰)이 생깁니다.</li>
-              <li>칸 효과 — 🕳️ 함정: 상대 말이 밟으면 사라집니다 · ✨ 성역: 상대 세 턴 동안 그 칸의 내 말은 잡히지 않습니다. 왕(궁)은 능력·함정·성역의 대상이 아닙니다.</li>
-              <li>장기 진급: 졸·사·상→마, 마→포, 포→차. 능력을 받은 사는 궁성 밖으로도 나갈 수 있습니다.</li>
-              <li>초가 먼저 둡니다. 궁이 피할 곳 없이 잡히게 되면(외통) 집니다.</li>
-              <li>차: 직선 끝까지 · 포: 말 하나를 뛰어넘음(포끼리는 넘거나 잡지 못함) · 마: 날 일(日)자 · 상: 쓸 용(用)자 · 궁·사: 궁성 안 · 졸: 앞·옆 한 칸.</li>
-              <li>200수가 지나면 남은 말 점수(차13 포7 마5 상3 사3 졸2, 한 덤 1.5)로 가립니다. 빅장은 따로 처리하지 않습니다.</li>
-            </ul></div>
-          </details>
         </aside>
       </div>
     </main>
+    <dialog class="settings" id="settings">
+      <div class="dlg-body">
+        <div class="dlg-head"><b>설정</b><button class="icon-btn" type="button" data-close aria-label="닫기">✕</button></div>
+        <label class="field">내 차림 <select id="setup"><option>마상상마</option><option>상마마상</option><option>마상마상</option><option>상마상마</option></select></label>
+        <label class="field">난이도 <select id="level"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
+        <label class="field">증강 <select id="augMode"><option value="on">매 턴</option><option value="off">끄기(일반 규칙)</option></select></label>
+        <p class="muted small">나는 초(파랑, 아래), 컴퓨터는 한(빨강, 위). 차림은 새 게임부터 적용됩니다.</p>
+        <details class="fold">
+          <summary>규칙</summary>
+          <div class="fold-body"><ul class="game-rules">
+            <li>매 턴 수를 두기 전에 증강 카드 3장 중 하나를 고릅니다(건너뛸 수도 있음). 컴퓨터도 매 턴 증강을 씁니다.</li>
+            <li>말 능력 — 🐎 도약: L자로 뛰어넘기 · 👣 만보: 8방향 한 칸 · 💨 질주: 직선 3칸 · ⚔️ 사선: 대각선 2칸 · 🛡️ 철갑: 상대 두 턴 동안 잡히지 않음. 능력은 말을 따라가고 쌓입니다.</li>
+            <li>⬆️ 진급: 한 단계 강한 말로 · ➕ 증원: 내 진영 빈칸에 졸(폰) 생성.</li>
+            <li>칸 효과 — 🕳️ 함정: 상대 말이 밟으면 사라짐 · ✨ 성역: 상대 세 턴 동안 그 칸의 내 말은 안 잡힘. 왕(궁)은 대상이 아닙니다.</li>
+            <li>진급: 졸·사·상→마, 마→포, 포→차. 능력을 받은 사는 궁성 밖으로도 나갑니다.</li>
+            <li>초가 먼저 둡니다. 궁이 피할 곳 없이 잡히게 되면(외통) 집니다.</li>
+            <li>차: 직선 끝까지 · 포: 말 하나를 넘어서(포끼리는 넘거나 잡지 못함) · 마: 日자 · 상: 用자 · 궁·사: 궁성 안 · 졸: 앞·옆 한 칸.</li>
+            <li>200수가 지나면 남은 말 점수(차13 포7 마5 상3 사3 졸2, 한 덤 1.5)로 가립니다. 빅장은 따로 처리하지 않습니다.</li>
+          </ul></div>
+        </details>
+        <div class="dlg-foot">
+          <button class="btn" type="button" data-close>닫기</button>
+          <button class="btn primary" type="button" data-proxy="#newBtn">새 게임 시작</button>
+        </div>
+      </div>
+    </dialog>
     <script src="js/augment-core.js"></script>
     <script src="js/janggi-core.js"></script>
     <script src="js/augment-ui.js"></script>

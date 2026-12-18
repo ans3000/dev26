@@ -119,6 +119,7 @@
     const n = (r2 - r1 + 1) * (c2 - c1 + 1);
     $("#status").textContent = `${height()}행 × ${width()}열` + (n > 1 ? ` · ${r2 - r1 + 1}×${c2 - c1 + 1} 선택` : "");
     $("#docName").textContent = name + (dirty ? " *" : "");
+    if (document.activeElement !== $("#nameInput")) $("#nameInput").value = name;
     $("#undoBtn").disabled = !undoStack.length;
     $("#redoBtn").disabled = !redoStack.length;
   }
@@ -401,7 +402,34 @@
     bar.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); moveBy(1, 0, false); focusGrid(); } });
     bar.addEventListener("blur", () => { const last = undoStack[undoStack.length - 1]; if (last && last.rows[cur.r] && last.rows[cur.r][cur.c] === bar.value) undoStack.pop(); renderStatus(); });
 
-    const on = (id, fn) => $(id).addEventListener("click", () => { endEdit(true); fn(); focusGrid(); });
+    const menu = $("#rcMenu");
+    const hideMenu = () => { menu.hidden = true; };
+    const showMenu = (x, y) => {
+      menu.hidden = false;
+      const w = menu.offsetWidth, h = menu.offsetHeight; // 화면 밖으로 나가지 않게
+      menu.style.left = Math.min(x, innerWidth - w - 8) + "px";
+      menu.style.top = Math.min(y, innerHeight - h - 8) + "px";
+    };
+    const on = (id, fn) => $(id).addEventListener("click", () => { hideMenu(); endEdit(true); fn(); focusGrid(); });
+    // 표에서 오른쪽 클릭: 누른 칸이 선택 밖이면 그 칸을 고르고 메뉴를 연다
+    wrap.addEventListener("contextmenu", (e) => {
+      const at = cellAt(e.target);
+      if (!at) return;
+      e.preventDefault();
+      endEdit(true);
+      const { r1, r2, c1, c2 } = range();
+      if (at.r < r1 || at.r > r2 || at.c < c1 || at.c > c2) select(at.r, at.c, false);
+      showMenu(e.clientX, e.clientY);
+    });
+    $("#menuBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!menu.hidden) return hideMenu();
+      const b = e.currentTarget.getBoundingClientRect();
+      showMenu(b.left, b.bottom + 4);
+    });
+    document.addEventListener("mousedown", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target.id !== "menuBtn") hideMenu(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideMenu(); });
+    on("#clearBtn", clearRange);
     on("#newBtn", newDoc);
     on("#openBtn", () => $("#fileInput").click());
     on("#saveBtn", saveFile);
@@ -417,9 +445,9 @@
     $("#delim").addEventListener("change", () => { delim = $("#delim").value; autosave(); });
     $("#freeze").addEventListener("change", () => { $("#grid").classList.toggle("freeze", $("#freeze").checked); store.set("csv-freeze", $("#freeze").checked); });
     $("#bom").addEventListener("change", () => store.set("csv-bom", $("#bom").checked));
-    $("#rename").addEventListener("click", () => {
-      const v = prompt("파일 이름", name);
-      if (v && v.trim()) { name = v.trim(); autosave(); renderStatus(); }
+    $("#nameInput").addEventListener("change", () => {
+      const v = $("#nameInput").value.trim();
+      if (v) { name = v; autosave(); renderStatus(); } else $("#nameInput").value = name;
     });
     // 파일을 끌어다 놓아 열기
     wrap.addEventListener("dragover", (e) => { e.preventDefault(); wrap.classList.add("drop"); });

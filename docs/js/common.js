@@ -159,5 +159,16 @@
   if (typeof document !== "undefined") {
     applyTheme(store.get("theme", null));
     document.addEventListener("DOMContentLoaded", mountHeader);
+    // 설정 창: [data-dialog="#id"]를 누르면 열고, [data-close]·바깥 누르기로 닫는다.
+    // [data-proxy="#btn"]은 그 버튼을 대신 누르고 창을 닫는다(예: 설정 창 안의 '새 게임').
+    document.addEventListener("click", (e) => {
+      const opener = e.target.closest("[data-dialog]");
+      if (opener) { const d = document.querySelector(opener.dataset.dialog); if (d && d.showModal) d.showModal(); return; }
+      const dlg = e.target.closest("dialog");
+      if (e.target.tagName === "DIALOG") { e.target.close(); return; } // 바깥(배경) 누르기
+      const proxy = e.target.closest("[data-proxy]");
+      if (proxy) { const t = document.querySelector(proxy.dataset.proxy); if (t) t.click(); }
+      if (dlg && (e.target.closest("[data-close]") || proxy)) dlg.close();
+    });
   }
 })(typeof window !== "undefined" ? window : globalThis);

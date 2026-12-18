@@ -1,21 +1,50 @@
 /* 게임(증강 체스·증강 장기·오셀로·블랙잭) 공용 */
-.game-wrap { display: grid; grid-template-columns: minmax(0, 620px) minmax(220px, 1fr); gap: 1rem; align-items: start; }
-@media (max-width: 860px) { .game-wrap { grid-template-columns: 1fr; } }
-.game-status { font-weight: 700; font-size: 1.05rem; margin: 0 0 .6rem; min-height: 1.6em; }
+/* 한 화면: 위 줄(제목·상태·버튼·⚙) + 큰 판 + 옆 패널. 설정·규칙은 ⚙ 창 안에 */
+.game-page main { max-width: 1400px; padding-top: .7rem; padding-bottom: .7rem; }
+.game-top { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.game-top h1 { font-size: 1.2rem; margin: 0; white-space: nowrap; }
+.game-status { font-weight: 700; font-size: 1rem; margin: 0; min-height: 1.5em; flex: 1; min-width: 12rem; }
 .game-status.win { color: var(--ok); } .game-status.lose { color: var(--danger); }
-.game-side h2 { font-size: 1rem; margin: .2rem 0 .5rem; }
-.game-side .row { margin-bottom: .6rem; }
-.game-side label { font-size: .9rem; }
-.move-log { max-height: 260px; overflow: auto; margin: 0; padding-left: 1.6rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
-.move-log li { padding: .1rem 0; }
+.game-actions { display: flex; gap: .4rem; align-items: center; margin-left: auto; }
+.icon-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-size: 1.15rem; line-height: 1; padding: 0; }
+.icon-btn:hover { border-color: var(--accent); }
+/* 판은 화면 높이에 맞춰 최대한 크게(머리줄·위 줄 높이만큼 뺀다) */
+.game-layout { --avail: calc(100vh - 150px); display: flex; gap: 1rem; justify-content: center; align-items: flex-start; }
+.game-board { flex: 0 1 auto; min-width: 0; }
+.game-board.square { width: min(100%, var(--avail)); }
+.game-board.tall { width: min(100%, calc(var(--avail) * .9)); }
+.game-board.wide { width: min(100%, 980px); }
+.game-side { flex: 0 0 290px; margin: 0; padding: .8rem; max-height: var(--avail); overflow: auto; display: flex; flex-direction: column; gap: .5rem; }
+@media (max-width: 900px) {
+  .game-layout { flex-direction: column; align-items: stretch; }
+  .game-board.square, .game-board.tall, .game-board.wide { width: 100%; }
+  .game-side { flex-basis: auto; max-height: none; }
+}
+.move-log { flex: 1; min-height: 80px; overflow: auto; margin: 0; padding-left: 1.6rem; font-size: .85rem; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); padding-top: .4rem; }
+.move-log li { padding: .05rem 0; }
+.cap-row { display: flex; gap: .5rem; align-items: center; font-size: .82rem; color: var(--muted); }
+.cap-row .captured { font-size: 1.15rem; color: var(--text); min-height: 1.4rem; }
+.small { font-size: .82rem; margin: .2rem 0; }
 .game-rules { font-size: .88rem; color: var(--muted); padding-left: 1.1rem; margin: .3rem 0 0; }
 .game-rules li { margin-bottom: .2rem; }
 .thinking::after { content: " …"; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
+/* 설정 창 */
+dialog.settings { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 0; width: min(440px, 92vw); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
+.dlg-body { padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .2rem; max-height: 85vh; overflow: auto; }
+.dlg-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .3rem; font-size: 1.1rem; }
+.dlg-head .icon-btn { width: 32px; height: 32px; font-size: .95rem; }
+.settings .field { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+.settings .field select, .settings .field input[type=text] { min-width: 11rem; }
+.settings .field input[type=checkbox] { width: 1.1rem; height: 1.1rem; }
+.settings details.fold { margin-top: .6rem; }
+.dlg-foot { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .8rem; }
+
 /* ---------- 체스 ---------- */
 .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border: 3px solid #5b4632; border-radius: 6px; overflow: hidden; user-select: none; }
-.chess-board button { border: 0; padding: 0; margin: 0; position: relative; aspect-ratio: 1; cursor: pointer; font-size: clamp(1.4rem, 6.4vw, 2.9rem); line-height: 1; display: grid; place-items: center; }
+.chess-board button { border: 0; padding: 0; margin: 0; position: relative; aspect-ratio: 1; cursor: pointer; font-size: clamp(1.4rem, min(7vw, calc((100vh - 150px) / 11)), 4.2rem); line-height: 1; display: grid; place-items: center; }
 .chess-board .light { background: #eedab4; } .chess-board .dark { background: #b58863; }
 .chess-board .last { box-shadow: inset 0 0 0 100px rgba(242, 183, 5, .35); }
 .chess-board .sel { box-shadow: inset 0 0 0 100px rgba(31, 155, 209, .45); }
@@ -38,7 +67,7 @@
 .othello-board .disc.b { background: radial-gradient(circle at 35% 30%, #555, #0b0b0b 70%); }
 .othello-board .disc.w { background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); }
 .othello-board .last .disc { box-shadow: 0 0 0 3px #f2b705; }
-.othello-score { display: flex; gap: 1rem; font-size: 1.2rem; font-weight: 800; }
+.othello-score { display: flex; gap: 1rem; font-size: 1.15rem; font-weight: 800; }
 .othello-score span::before { content: ""; display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: .3em; vertical-align: -.1em; border: 1px solid #888; }
 .othello-score .b::before { background: #111; } .othello-score .w::before { background: #fff; }
 
@@ -47,9 +76,9 @@
 .janggi-board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .janggi-board svg line { stroke: #6b4a22; stroke-width: .025; }
 .janggi-board .pt { position: absolute; width: 10.4%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
-.janggi-board .pc { width: 100%; height: 100%; display: grid; place-items: center; background: #fbf2dc; border: 2px solid currentColor; font-family: "Batang", "Noto Serif KR", serif; font-weight: 800; font-size: clamp(.9rem, 4.2vw, 1.75rem); box-shadow: 0 2px 3px rgba(0, 0, 0, .35);
+.janggi-board .pc { width: 100%; height: 100%; display: grid; place-items: center; background: #fbf2dc; border: 2px solid currentColor; font-family: "Batang", "Noto Serif KR", serif; font-weight: 800; font-size: clamp(.9rem, min(4.5vw, calc((100vh - 150px) / 24)), 2.3rem); box-shadow: 0 2px 3px rgba(0, 0, 0, .35);
   clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-.janggi-board .pc.small { width: 78%; height: 78%; font-size: clamp(.75rem, 3.4vw, 1.35rem); }
+.janggi-board .pc.small { width: 78%; height: 78%; font-size: clamp(.75rem, min(3.6vw, calc((100vh - 150px) / 30)), 1.8rem); }
 .janggi-board .pc.big { width: 112%; height: 112%; }
 .janggi-board .pc.c { color: #1d5fb0; } .janggi-board .pc.h { color: #c2312b; }
 .janggi-board .sel .pc { background: #bfe3f5; }
@@ -61,13 +90,14 @@
 
 /* ---------- 증강(체스·장기) ---------- */
 .aug-panel { margin-bottom: .8rem; }
-.aug-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-bottom: .5rem; }
-.aug-card { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .55rem .35rem; border: 2px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer; text-align: center; transition: transform .12s, border-color .12s; animation: pop .3s ease both; }
-.aug-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+.aug-cards { display: grid; gap: .35rem; margin-bottom: .4rem; }
+.aug-card { display: grid; grid-template-columns: 2.2rem 1fr auto; grid-template-areas: "icon name kind" "icon desc desc"; align-items: center; column-gap: .45rem; padding: .45rem .55rem; border: 2px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer; text-align: left; transition: transform .12s, border-color .12s; animation: pop .3s ease both; }
+.aug-card:hover { transform: translateX(3px); border-color: var(--accent); }
 .aug-card.field { border-color: #9b6bd6; } .aug-card.instant, .aug-card.global { border-color: var(--accent-2); }
-.aug-card .aug-icon { font-size: 1.6rem; line-height: 1.2; }
-.aug-card small { color: var(--muted); font-size: .72rem; }
-.aug-card .aug-desc { font-size: .74rem; color: var(--muted); line-height: 1.3; }
+.aug-card .aug-icon { grid-area: icon; font-size: 1.5rem; line-height: 1; text-align: center; }
+.aug-card b { grid-area: name; }
+.aug-card small { grid-area: kind; color: var(--muted); font-size: .72rem; }
+.aug-card .aug-desc { grid-area: desc; font-size: .75rem; color: var(--muted); line-height: 1.3; }
 .aug-guide { margin: 0 0 .4rem; font-weight: 700; }
 .aug-badges { position: absolute; right: 1px; top: 1px; display: flex; gap: 0; font-size: clamp(.5rem, 1.7vw, .8rem); line-height: 1; pointer-events: none; filter: drop-shadow(0 0 1px #000); z-index: 2; }
 .aug-badges i { font-style: normal; }
@@ -91,7 +121,8 @@
 .pcard.back { background: repeating-linear-gradient(45deg, #2c4f9e 0 6px, #2a478c 6px 12px); border: 3px solid #fff; }
 
 /* ---------- 블랙잭 ---------- */
-.bj-table { background: radial-gradient(ellipse at top, #237a50, #175536); border-radius: 14px; padding: 1rem; color: #fff; display: grid; gap: 1.2rem; min-height: 340px; align-content: start; }
+.bj-table { background: radial-gradient(ellipse at top, #237a50, #175536); border-radius: 14px; padding: 1.4rem; color: #fff; display: grid; gap: 1.6rem; min-height: min(560px, calc(100vh - 240px)); align-content: center; }
+.bj-table .pcard { width: 5.2rem; height: 7.4rem; font-size: 1.3rem; } .bj-table .pcard .mid { font-size: 2.3rem; }
 .bj-label { display: flex; gap: .6rem; align-items: baseline; font-size: .9rem; margin-bottom: .35rem; opacity: .95; }
 .bj-label b { font-size: 1.15rem; }
 .bj-bet { margin-left: auto; font-size: .8rem; background: #0005; border-radius: 999px; padding: .05rem .55rem; }
@@ -101,8 +132,9 @@
 .bj-hand.active { border-color: var(--accent-2); background: #0002; }
 .bj-hand.win, .bj-hand.blackjack { border-color: #7ee2a8; } .bj-hand.lose { opacity: .75; } .bj-hand.push { border-color: #ddd8; }
 .bj-result { margin-top: .4rem; font-weight: 800; }
-.bj-controls { margin-top: .8rem; }
-.bj-chips { font-size: 1.1rem; margin-bottom: .6rem; } .bj-chips b { font-size: 1.5rem; color: var(--accent-2); }
+.bj-controls { margin-top: .8rem; justify-content: center; }
+.bj-empty { display: grid; justify-items: center; gap: .3rem; text-align: center; } .bj-empty b { font-size: 3rem; color: var(--accent-2); } .bj-empty small { opacity: .8; }
+.bj-chips { font-size: 1rem; white-space: nowrap; } .bj-chips b { font-size: 1.35rem; color: var(--accent-2); }
 .chip-btn { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 4px dashed #fff; color: #fff; font-weight: 800; cursor: pointer; box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
 .chip-btn:disabled { opacity: .4; cursor: not-allowed; }
 .chip-btn.c10 { background: #3b7fb8; } .chip-btn.c50 { background: #d64545; } .chip-btn.c100 { background: #2a2a2a; } .chip-btn.c500 { background: #8e44ad; }
