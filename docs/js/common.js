@@ -107,6 +107,7 @@
       ["janggi.html", "증강 장기"],
       ["othello.html", "오셀로"],
       ["blackjack.html", "블랙잭"],
+      ["rummy.html", "타일 러미"],
       ["gachasim.html", "가챠 시뮬레이터"],
     ]],
   ];
