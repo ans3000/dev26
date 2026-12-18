@@ -47,6 +47,14 @@ test("50/50 배너: 픽업 비율 약 2/3(확정 포함), 픽뚫 다음은 반�
   }
 });
 
+test("4★ 종합 확률: 스타레일 캐릭터 13%·광추 14.8%, 명조 12%", () => {
+  for (const [g, b, want] of [["hsr", "char", 0.13], ["hsr", "weapon", 0.148], ["wuwa", "char", 0.12], ["wuwa", "weapon", 0.12]]) {
+    const { s } = sim(g, b, 400000, 5);
+    const r = (s.counts.midF + s.counts.midS) / s.total;
+    assert.ok(Math.abs(r - want) < 0.003, `${g}/${b} ${r}`);
+  }
+});
+
 test("명조 무기 배너는 5★가 항상 픽업", () => {
   const { s } = sim("wuwa", "weapon", 100000);
   assert.equal(s.counts.topS, 0);

@@ -9,7 +9,8 @@
  *      스타레일 광추   0.8% · 66회부터 +7%/회 · 80 확정 → 종합 1.872% (공식 1.87%)
  *      명조           0.8% · 68회부터 +4%/회 · 80 확정 → 종합 1.805% (공식 1.8%)
  *      엔드필드 캐릭터 0.8% · 66회부터 +5%/회 · 80 확정(커뮤니티 정리 기준)
- *  - 4★(엔드필드는 5★) 10회 확정은 9회째에 크게 오르는 흐름(+50%)으로 둔다.
+ *  - 4★ 10회 확정: 스타레일은 9회째부터 크게 오르는 흐름(캐릭터 +50% → 종합 13%, 광추 8회째부터 +42% → 14.8%),
+ *    명조·엔드필드는 '10회 안에 4★(5★) 이상' 규칙이라 최고 등급도 카운트를 초기화한다(명조 종합 12%).
  *
  * 등급은 top(최고) · mid(그 아래, 10회 확정) · low(나머지) 세 단계로 다룬다.
  */
@@ -30,12 +31,12 @@
         weapon: {
           label: "광추 이벤트 워프", item: "광추",
           top: { base: 0.008, softStart: 66, softInc: 0.07, hard: 80, featured: 0.75, guarantee: true },
-          mid: { base: 0.066, softStart: 9, softInc: 0.5, hard: 10, featured: 0.75, guarantee: true },
+          mid: { base: 0.066, softStart: 8, softInc: 0.42, hard: 10, featured: 0.75, guarantee: true },
           names: { topF: "픽업 5★ 광추", topS: "상시 5★ 광추", midF: "픽업 4★ 광추", midS: "4★ 캐릭터·광추", low: "3★ 광추" },
         },
       },
-      notes: ["캐릭터: 5★ 0.6%(종합 1.6%), 90회 확정, 픽업 50% · 픽뚫 다음 5★는 픽업 확정. 4★ 5.1%, 10회 확정, 픽업 50%.",
-        "광추: 5★ 0.8%(종합 1.87%), 80회 확정, 픽업 75% · 픽뚫 다음 픽업 확정. 4★ 6.6%, 10회 확정, 픽업 75%.",
+      notes: ["캐릭터: 5★ 0.6%(종합 1.6%), 90회 확정, 픽업 50% · 픽뚫 다음 5★는 픽업 확정. 4★ 5.1%(종합 13%), 10회 확정, 픽업 50%. 3★ 광추 94.3%.",
+        "광추: 5★ 0.8%(종합 1.87%), 80회 확정, 픽업 75% · 픽뚫 다음 픽업 확정. 4★ 6.6%(종합 14.8%), 10회 확정, 픽업 75%. 3★ 광추 92.6%.",
         "천장·확정은 같은 종류 배너끼리 이어집니다."],
     },
     wuwa: {
@@ -45,18 +46,18 @@
         char: {
           label: "한정 캐릭터 튜닝", item: "공명자",
           top: { base: 0.008, softStart: 68, softInc: 0.04, hard: 80, featured: 0.5, guarantee: true },
-          mid: { base: 0.06, softStart: 9, softInc: 0.5, hard: 10, featured: 0.5, guarantee: true },
+          mid: { base: 0.06, softStart: 0, softInc: 0, hard: 10, featured: 0.5, guarantee: true, resetByTop: true },
           names: { topF: "픽업 5★ 공명자", topS: "상시 5★ 공명자", midF: "픽업 4★ 공명자", midS: "4★ 공명자·무기", low: "3★ 무기" },
         },
         weapon: {
           label: "한정 무기 튜닝", item: "무기",
           top: { base: 0.008, softStart: 68, softInc: 0.04, hard: 80, featured: 1, guarantee: false },
-          mid: { base: 0.06, softStart: 9, softInc: 0.5, hard: 10, featured: 0.5, guarantee: true },
+          mid: { base: 0.06, softStart: 0, softInc: 0, hard: 10, featured: 0.5, guarantee: true, resetByTop: true },
           names: { topF: "픽업 5★ 무기", topS: "상시 5★ 무기", midF: "픽업 4★ 무기", midS: "4★ 공명자·무기", low: "3★ 무기" },
         },
       },
-      notes: ["캐릭터: 5★ 0.8%(종합 1.8%), 80회 확정, 픽업 50% · 픽뚫 다음 5★는 픽업 확정. 4★ 6%, 10회 확정.",
-        "무기: 5★ 0.8%, 80회 확정, 5★가 나오면 100% 픽업 무기.",
+      notes: ["캐릭터: 5★ 0.8%(종합 1.8%), 80회 확정, 픽업 50% · 픽뚫 다음 5★는 픽업 확정. 4★ 6%(종합 12%), 10회 안에 4★ 이상 확정(5★가 나와도 새로 셈). 3★ 무기 93.2%.",
+        "무기: 5★ 0.8%(종합 1.8%), 80회 확정, 5★가 나오면 100% 픽업 무기. 4★ 6%, 3★ 무기 93.2%.",
         "천장·확정은 같은 종류 배너끼리 이어집니다."],
     },
     endfield: {
@@ -66,7 +67,7 @@
         char: {
           label: "특별 헤드헌팅", item: "오퍼레이터",
           top: { base: 0.008, softStart: 66, softInc: 0.05, hard: 80, featured: 0.5, guarantee: false, spark: 120 },
-          mid: { base: 0.08, softStart: 9, softInc: 0.5, hard: 10, featured: 0, guarantee: false },
+          mid: { base: 0.08, softStart: 0, softInc: 0, hard: 10, featured: 0, guarantee: false, resetByTop: true },
           names: { topF: "픽업 6★ 오퍼레이터", topS: "상시 6★ 오퍼레이터", midF: "5★ 오퍼레이터", midS: "5★ 오퍼레이터", low: "4★ 오퍼레이터" },
         },
         weapon: {
@@ -76,8 +77,8 @@
           names: { topF: "픽업 6★ 무기", topS: "다른 6★ 무기", midF: "5★ 무기", midS: "5★ 무기", low: "4★ 무기" },
         },
       },
-      notes: ["캐릭터: 6★ 0.8%, 66회부터 확률 상승(+5%/회), 80회 확정, 픽업 50% · 픽뚫해도 다음 확정은 없음. 대신 한 배너에서 120회째에 픽업 6★ 확정(배너당 1번). 5★ 8%, 10회마다 5★ 이상 확정.",
-        "무기: 10연차로만 뽑습니다. 6★ 4%, 40회마다 6★ 확정(픽업 25%), 한 배너에서 80회째에 픽업 6★ 무기 확정(1번). 5★ 15%.",
+      notes: ["캐릭터: 6★ 0.8%, 66회부터 확률 상승(+5%/회), 80회 확정, 픽업 50% · 픽뚫해도 다음 확정은 없음. 대신 한 배너에서 120회째에 픽업 6★ 확정(배너당 1번). 5★ 8%, 10회마다 5★ 이상 확정. 4★ 91.2%.",
+        "무기: 10연차로만 뽑습니다. 6★ 4%, 40회마다 6★ 확정(픽업 25%), 한 배너에서 80회째에 픽업 6★ 무기 확정(1번). 5★ 15%, 4★ 81%.",
         "80회 천장은 특별 헤드헌팅끼리 이어지고, 120회·무기 천장은 배너마다 새로 셉니다. 30회 무료 10연차 같은 보너스는 시뮬레이터에 넣지 않았습니다."],
     },
   };
@@ -128,7 +129,8 @@
       res = { tier: "top", kind: featured ? "topF" : "topS", pity: s.topPity, spark: sparkNow, guaranteed: !sparkNow && wasGuar };
       s.history.push({ no: s.total, pity: s.topPity, featured, spark: sparkNow, guaranteed: res.guaranteed });
       s.topPity = 0;
-      // 최고 등급이 나와도 mid 천장은 그대로 쌓인다(다음 뽑기로 밀림)
+      // 명조·엔드필드는 최고 등급도 '10회 안에 4★(5★) 이상'을 채운다. 스타레일은 mid 천장이 그대로 쌓인다.
+      if (mid.resetByTop) s.midPity = 0;
     } else if (rand() < (mid.hard || mid.base ? rate(mid, s.midPity) : 0)) {
       let featured;
       if (!mid.featured) featured = false;
