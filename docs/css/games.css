@@ -148,3 +148,28 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .janggi-board .frozen .pc { background: #d6f0ff; box-shadow: 0 0 8px #7fd3ff; }
 .chess-board .aug-area { box-shadow: inset 0 0 0 100px rgba(230, 80, 40, .45) !important; }
 .janggi-board .aug-area::after { background: rgba(230, 80, 40, .45) !important; border-color: #e65028 !important; }
+
+/* ---------- 가챠 시뮬레이터 ---------- */
+.gs-main { align-items: flex-start; overflow: auto; padding: 1rem; }
+.gs-results { width: 100%; }
+.gs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; }
+.gs-card { display: grid; gap: .15rem; padding: .8rem .7rem; border-radius: 10px; border: 2px solid var(--line); background: var(--panel, #fff); animation: gs-in .35s both; position: relative; min-height: 96px; align-content: center; text-align: center; }
+.gs-card.low { opacity: .75; }
+.gs-card.mid { border-color: #9b6bdc; background: #9b6bdc18; }
+.gs-card.top { border-color: var(--accent-2); background: #f2b70522; }
+.gs-card.top.feat { background: linear-gradient(135deg, #f2b70555, #ff8a3d44); box-shadow: 0 0 14px #f2b70588; }
+.gs-star { font-weight: 800; font-size: 1.25rem; }
+.gs-card.mid .gs-star { color: #9b6bdc; } .gs-card.top .gs-star { color: #d99a00; }
+.gs-name { font-size: 1rem; font-weight: 700; }
+.gs-card.low .gs-name, .gs-card.mid .gs-name { font-weight: 400; opacity: .7; }
+.gs-card.top.feat .gs-name { color: var(--danger); font-size: 1.15rem; }
+.gs-card small { opacity: .7; font-size: .75rem; }
+.gs-card em { position: absolute; top: .3rem; right: .4rem; font-style: normal; font-size: .7rem; font-weight: 700; color: var(--danger); }
+.gs-sum { font-weight: 700; margin: 0 0 .6rem; }
+@keyframes gs-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+.gs-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.gs-bar i { display: block; height: 100%; background: var(--accent); }
+.gs-dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .6rem; margin: .4rem 0; font-size: .9rem; }
+.gs-dl dt { opacity: .7; } .gs-dl dd { margin: 0; text-align: right; font-weight: 600; }
+.gs-hist { margin: 0; padding-left: 1.2rem; font-size: .82rem; max-height: 40vh; overflow: auto; }
+.gs-hist li.feat { color: #c98a00; font-weight: 600; }
