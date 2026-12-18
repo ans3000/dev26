@@ -1,6 +1,6 @@
 # 앤스 실험실
 
-명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 산통점 · 추첨기(룰렛/가라폰/슬롯머신/핀볼) · 게임(증강 체스/증강 장기/오셀로/블랙잭/타일 러미, 컴퓨터 대전) · 가챠 시뮬레이터(명조/스타레일/엔드필드)을 담은 정적 사이트.
+명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 산통점 · 추첨기(룰렛/가라폰/슬롯머신/핀볼) · 게임(증강 체스/증강 장기/오셀로/블랙잭, 컴퓨터 대전) · 가챠 시뮬레이터(명조/스타레일/엔드필드)을 담은 정적 사이트.
 외부 라이브러리·폰트 없이 동작하고, `docs/index.html`을 그냥 열어도(file://) 돌아간다.
 
 ## GitHub Pages 배포
@@ -14,7 +14,6 @@ docs/
   index.html ark.html gacha.html saju.html group.html(단체 궁합) tarot.html omikuji.html santong.html draw.html
   csv.html  ← CSV 편집기(값만 편집, 수식 없음) js/csv-core.js(읽기·쓰기) csv-app.js(화면)
   chess.html janggi.html othello.html blackjack.html  ← 게임(컴퓨터 대전), 로직은 js/*-core.js, 공용 스타일 css/games.css
-  rummy.html  ← 타일 러미(4인, 컴퓨터 3명) js/rummy-core.js(규칙·컴퓨터) rummy-app.js(화면)
   gachasim.html  ← 가챠 시뮬레이터(명조·스타레일·엔드필드, 캐릭터/장비 배너) js/gachasim-core.js(확률·천장) gachasim-app.js(화면)
              augment-core.js / augment-ui.js: 증강(말 능력·칸 효과) 규칙과 화면, 체스·장기 공용
   css/       style.css(공통) + 페이지별
