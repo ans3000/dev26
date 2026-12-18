@@ -211,5 +211,99 @@
     },
   };
 
+  // ---------- 3배 길이 + 매번 다른 장애물 ----------
+  const BORDER_WALLS = 6; // createMap이 깔아 두는 테두리·결승 깔때기 벽 수
+  const BAND = 600;       // 코스 사이에 끼우는 무작위 장애물 구간 높이
+  const REPEAT = 3;
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const between = (a, b) => a + rand() * (b - a);
+
+  /** 맵에서 장치가 차지하는 가장 아래 y. */
+  function deepest(m) {
+    let y = 0;
+    for (const w of m.walls.slice(BORDER_WALLS)) y = Math.max(y, w.y1, w.y2);
+    for (const p of m.pegs) y = Math.max(y, p.y + p.r);
+    for (const s of m.spinners) y = Math.max(y, s.y + s.len);
+    for (const s of m.sliders) y = Math.max(y, s.y);
+    for (const g of m.gates) y = Math.max(y, g.y1, g.y2);
+    for (const k of m.warps.concat(m.boosters)) y = Math.max(y, k.y + k.r);
+    return y;
+  }
+
+  /** src의 장치(테두리 제외)를 dy만큼 내려서 m에 더한다. 블랙홀 도착점도 같은 코스 안으로 옮긴다. */
+  function copyInto(m, src, dy) {
+    const down = (o, ...keys) => { const c = { ...o }; for (const k of keys) c[k] += dy; return c; };
+    for (const w of src.walls.slice(BORDER_WALLS)) m.walls.push(down(w, "y1", "y2"));
+    for (const p of src.pegs) m.pegs.push(down(p, "y"));
+    for (const s of src.spinners) m.spinners.push(down(s, "y"));
+    for (const s of src.sliders) m.sliders.push(down(s, "y"));
+    for (const g of src.gates) m.gates.push(down(g, "y1", "y2"));
+    for (const k of src.warps) m.warps.push(down(k, "y", "ty"));
+    for (const k of src.boosters) m.boosters.push(down(k, "y"));
+  }
+
+  /** 무작위 장애물 한 덩어리: top부터 h 높이 안에 놓는다. */
+  const SECTIONS = [
+    function pegs(m, top, h) { pegField(m, top, top + h, between(54, 70), between(44, 56), between(6, 8)); },
+    function bumpers(m, top, h) {
+      const spots = [];
+      for (let tries = 0; spots.length < 5 && tries < 60; tries++) {
+        const x = between(90, W - 90), y = between(top + 25, top + h - 25);
+        if (spots.every(([a, b]) => Math.hypot(a - x, b - y) > 95)) spots.push([x, y]);
+      }
+      spots.forEach(([x, y]) => bumper(m, x, y, between(16, 24)));
+    },
+    function spinners(m, top, h) {
+      const n = 2 + Math.floor(rand() * 2), gap = (W - 40) / n;
+      for (let i = 0; i < n; i++) spinner(m, 20 + gap * (i + 0.5), top + h / 2, Math.min(gap / 2 - 14, between(45, 80)), (rand() < 0.5 ? -1 : 1) * between(2.2, 5), rand() < 0.4 ? 2 : 1);
+    },
+    function sliders(m, top, h) {
+      slider(m, between(200, 260), top + h * 0.3, between(90, 130), between(110, 160), between(1, 2));
+      slider(m, between(440, 500), top + h * 0.75, between(90, 130), between(110, 160), -between(1, 2));
+    },
+    function funnelSpin(m, top, h) {
+      const depth = Math.min(150, h - 70);
+      funnel(m, top, depth, between(34, 50));
+      spinner(m, W / 2, top + depth + 45, 42, (rand() < 0.5 ? -1 : 1) * between(3, 5), 2);
+    },
+    function boostLane(m, top, h) {
+      for (let k = 0; k < 6; k++) peg(m, between(70, W - 70), between(top + 15, top + h - 15), 8);
+      const left = rand() < 0.5;
+      booster(m, left ? 140 : W - 140, top + h / 2, 32, left ? 650 : -650, 250);
+      bumper(m, W / 2, top + h * 0.35, 20);
+    },
+  ];
+
+  function randomBand(m, top) {
+    const half = BAND / 2;
+    let prev = null;
+    for (let i = 0; i < 2; i++) { // 서로 다른 덩어리 두 개
+      let kind;
+      do kind = pick(SECTIONS); while (kind === prev);
+      prev = kind;
+      kind(m, top + i * half + 40, half - 80);
+    }
+  }
+
+  /** 원래 맵 코스를 REPEAT번 이어 붙이고, 사이사이에 무작위 장애물 구간을 끼운다(돌릴 때마다 다시 만든다). */
+  function extended(base) {
+    const first = base();
+    const top = 260, bottom = deepest(first) + 40;
+    const len = bottom - top, tail = first.height - bottom;
+    const m = createMap(top + REPEAT * len + (REPEAT - 1) * BAND + tail);
+    for (let k = 0; k < REPEAT; k++) {
+      const offset = k * (len + BAND);
+      copyInto(m, k === 0 ? first : base(), offset); // 복사본마다 회전 막대 각도 등은 새로 무작위
+      if (k < REPEAT - 1) randomBand(m, bottom + offset);
+    }
+    return m;
+  }
+
+  for (const def of Object.values(MAPS)) {
+    const base = def.build;
+    def.buildBase = base;
+    def.build = () => extended(base);
+  }
+
   root.PinballMaps = { W, MAPS };
 })(typeof window !== "undefined" ? window : globalThis);

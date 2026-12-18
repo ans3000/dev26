@@ -66,6 +66,16 @@ test("결과 전체 순위: 1등이 정해져도 전원 도착 후 전체 순위
   assert.deepEqual(result.order, p.arrivals);
 });
 
+test("맵은 원래보다 3배쯤 길고, 만들 때마다 사이 장애물이 바뀐다", () => {
+  for (const [key, def] of Object.entries(global.PinballMaps.MAPS)) {
+    const base = def.buildBase(), a = def.build(), b = def.build();
+    assert.ok(a.height > base.height * 2.8, `${key}: ${base.height} → ${a.height}`);
+    assert.ok(a.pegs.length + a.spinners.length > (base.pegs.length + base.spinners.length) * 3 - 1, key);
+    const sig = (m) => JSON.stringify([m.pegs.map((p) => [Math.round(p.x), Math.round(p.y)]), m.spinners.length, m.sliders.length, m.boosters.length]);
+    assert.notEqual(sig(a), sig(b), `${key}: 두 번 만든 맵이 똑같다`);
+  }
+});
+
 for (const key of Object.keys(global.PinballMaps.MAPS)) {
   test(`맵 '${global.PinballMaps.MAPS[key].label}': 꼴찌까지 제한 시간 안에 들어오고 벽을 뚫지 않는다`, () => {
     const p = new Pinball({}, ui);
@@ -77,7 +87,7 @@ for (const key of Object.keys(global.PinballMaps.MAPS)) {
       p.step();
       for (const m of p.marbles) if (m.x < 10 || m.x > 690 || m.y < -5) escaped++;
     }
-    assert.ok(p.time < 240, `${Math.round(p.time)}초`);
+    assert.ok(p.time < 480, `${Math.round(p.time)}초`);
     assert.equal(p.arrivals.length, 15, "전원 도착");
     assert.equal(p.winnerName, p.arrivals[14], "꼴찌가 당첨");
     assert.equal(escaped, 0);
