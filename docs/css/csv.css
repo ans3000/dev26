@@ -1,0 +1,31 @@
+/* CSV 편집기 */
+.csv-main { max-width: 1500px; }
+.csv-toolbar { padding: .7rem .8rem; }
+.csv-toolbar .row + .row { margin-top: .5rem; }
+.csv-opts { font-size: .9rem; }
+.csv-sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 .15rem; }
+.csv-bar { display: flex; gap: .4rem; align-items: center; margin-bottom: .4rem; }
+.csv-addr { min-width: 5.5rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .5rem; font-size: .9rem; }
+.csv-value { flex: 1; }
+
+.csv-wrap { position: relative; overflow: auto; height: min(68vh, 900px); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; outline: none; }
+.csv-wrap.drop { box-shadow: inset 0 0 0 3px var(--accent); }
+.csv-grid { position: relative; border-collapse: separate; border-spacing: 0; font-size: .9rem; user-select: none; margin: 0; }
+.csv-grid th, .csv-grid td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); height: 28px; padding: 0 .4rem; box-sizing: border-box; }
+.csv-grid td { min-width: 96px; max-width: 320px; white-space: pre; overflow: hidden; text-overflow: ellipsis; background: var(--panel); cursor: cell; }
+.csv-grid th { background: var(--panel-2); color: var(--muted); font-weight: 600; font-size: .78rem; text-align: center; position: sticky; z-index: 2; cursor: pointer; }
+.csv-grid thead th { top: 0; z-index: 3; }
+.csv-grid th.rowh { left: 0; min-width: 46px; }
+.csv-grid th.corner { left: 0; top: 0; z-index: 4; min-width: 46px; }
+.csv-grid th.hl { background: color-mix(in srgb, var(--accent) 22%, var(--panel-2)); color: var(--text); }
+.csv-grid td.in { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.csv-grid td.cur { box-shadow: inset 0 0 0 2px var(--accent); background: var(--panel); }
+.csv-grid.freeze tbody tr:first-child td { position: sticky; top: 28px; z-index: 1; font-weight: 700; background: var(--panel-2); }
+.csv-grid.freeze tbody tr:first-child td.in { background: color-mix(in srgb, var(--accent) 18%, var(--panel-2)); }
+.csv-grid.freeze tbody tr:first-child th.rowh { top: 28px; z-index: 3; }
+
+.csv-editor { position: absolute; z-index: 5; margin: 0; padding: 4px .4rem; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 0; background: var(--panel); color: var(--text); font: inherit; font-size: .9rem; line-height: 1.25; resize: none; overflow: hidden; white-space: pre; box-shadow: 0 4px 14px rgba(0, 0, 0, .2); outline: none; }
+.csv-editor.idle { opacity: 0; pointer-events: none; z-index: 0; }
+.csv-foot { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: .5rem 0 1rem; font-size: .9rem; }
+.csv-help ul { margin: .2rem 0; padding-left: 1.2rem; }
+.csv-help li { margin-bottom: .25rem; }

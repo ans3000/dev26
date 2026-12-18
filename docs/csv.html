@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CSV 편집기 — 엑셀처럼 표 편집 | 앤스 실험실</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/csv.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body>
+    <main class="csv-main">
+      <div class="page-title">
+        <h1>CSV 편집기</h1>
+        <p class="muted">CSV 파일을 열어 엑셀처럼 칸을 고치고 다시 CSV로 저장합니다. 수식·함수 없이 값만 편집합니다. 파일은 서버로 보내지 않고 이 브라우저 안에서만 다룹니다.</p>
+      </div>
+
+      <div class="panel csv-toolbar">
+        <div class="row">
+          <button class="btn" type="button" id="newBtn">새로 만들기</button>
+          <button class="btn" type="button" id="openBtn">열기</button>
+          <button class="btn primary" type="button" id="saveBtn">CSV로 저장</button>
+          <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv" hidden />
+          <span class="csv-sep"></span>
+          <button class="btn small" type="button" id="undoBtn" title="실행 취소 (Ctrl+Z)">↶ 취소</button>
+          <button class="btn small" type="button" id="redoBtn" title="다시 실행 (Ctrl+Y)">↷ 다시</button>
+          <span class="csv-sep"></span>
+          <button class="btn small" type="button" id="rowAbove">위에 행 추가</button>
+          <button class="btn small" type="button" id="rowBelow">아래에 행 추가</button>
+          <button class="btn small danger" type="button" id="rowDel">행 삭제</button>
+          <button class="btn small" type="button" id="colLeft">왼쪽에 열 추가</button>
+          <button class="btn small" type="button" id="colRight">오른쪽에 열 추가</button>
+          <button class="btn small danger" type="button" id="colDel">열 삭제</button>
+        </div>
+        <div class="row csv-opts">
+          <label>구분자 <select id="delim"><option value=",">쉼표 ( , )</option><option value="&#9;">탭</option><option value=";">세미콜론 ( ; )</option><option value="|">세로줄 ( | )</option></select></label>
+          <label>열 때 인코딩 <select id="encoding"><option value="auto">자동 (UTF-8 → EUC-KR)</option><option value="utf-8">UTF-8</option><option value="euc-kr">EUC-KR (엑셀 한글)</option></select></label>
+          <label class="inline"><input type="checkbox" id="bom" /> 엑셀 호환 저장(BOM)</label>
+          <label class="inline"><input type="checkbox" id="freeze" /> 첫 줄 고정</label>
+        </div>
+      </div>
+
+      <div class="csv-bar">
+        <span class="csv-addr" id="addr">A1</span>
+        <input type="text" id="valueBar" class="csv-value" aria-label="선택한 칸의 값" />
+      </div>
+      <div class="csv-wrap" id="gridWrap">
+        <table class="csv-grid" id="grid"></table>
+        <textarea id="editor" class="csv-editor idle" spellcheck="false" aria-label="칸 편집"></textarea>
+      </div>
+      <div class="csv-foot">
+        <span><b id="docName"></b> <button class="btn small" type="button" id="rename">이름 바꾸기</button></span>
+        <span id="status"></span>
+        <span class="muted" id="saveState"></span>
+      </div>
+
+      <details class="fold csv-help">
+        <summary>사용법</summary>
+        <div class="fold-body"><ul class="muted">
+          <li>칸을 누르고 바로 치면 덮어쓰기, 두 번 누르거나 F2를 누르면 원래 값을 고칩니다. Enter 아래로, Tab 오른쪽으로, Esc 취소, Alt+Enter 칸 안 줄바꿈.</li>
+          <li>방향키로 이동, Shift+방향키·끌기로 범위 선택, Ctrl+방향키로 끝까지. 행·열 머리글을 누르면 줄·열 전체를 고릅니다.</li>
+          <li>Ctrl+C / X / V로 복사·잘라내기·붙여넣기(엑셀·구글 시트와 주고받기 가능), Delete로 지우기, Ctrl+Z / Y로 실행 취소·다시 실행, Ctrl+S로 저장.</li>
+          <li>표 끝에서 아래·오른쪽으로 더 가면 행·열이 늘어납니다. 저장할 때 끝의 빈 행·열은 빠집니다.</li>
+          <li>작업 내용은 이 브라우저에 자동 저장되어 다시 열면 이어서 할 수 있습니다. 파일을 표 위에 끌어다 놓아도 열립니다.</li>
+          <li>엑셀에서 한글이 깨지면 "엑셀 호환 저장(BOM)"을 켜고 저장하세요. 엑셀에서 만든 CSV가 깨져 보이면 인코딩을 EUC-KR로 골라 다시 여세요.</li>
+        </ul></div>
+      </details>
+    </main>
+    <script src="js/csv-core.js"></script>
+    <script src="js/csv-app.js"></script>
+  </body>
+</html>

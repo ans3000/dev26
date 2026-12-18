@@ -101,6 +101,7 @@
       ["draw.html#team", "팀 나누기"],
     ]],
     ["draw.html", "뽑기"],
+    ["csv.html", "CSV 편집"],
     ["게임", [
       ["chess.html", "증강 체스"],
       ["janggi.html", "증강 장기"],

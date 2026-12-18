@@ -12,6 +12,7 @@
 ```
 docs/
   index.html ark.html gacha.html saju.html group.html(단체 궁합) tarot.html omikuji.html santong.html draw.html
+  csv.html  ← CSV 편집기(값만 편집, 수식 없음) js/csv-core.js(읽기·쓰기) csv-app.js(화면)
   chess.html janggi.html othello.html blackjack.html  ← 게임(컴퓨터 대전), 로직은 js/*-core.js, 공용 스타일 css/games.css
              augment-core.js / augment-ui.js: 증강(말 능력·칸 효과) 규칙과 화면, 체스·장기 공용
   css/       style.css(공통) + 페이지별
