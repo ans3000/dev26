@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>오셀로 — 컴퓨터와 대전 | 앤스 실험실</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/games.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="page-title">
+        <h1>오셀로</h1>
+        <p class="muted">상대 돌을 내 돌 사이에 끼워 뒤집습니다. 점이 찍힌 칸에 둘 수 있습니다.</p>
+      </div>
+      <div class="game-wrap">
+        <section class="panel">
+          <p class="game-status" id="status"></p>
+          <div class="othello-board" id="board"></div>
+        </section>
+        <aside class="panel game-side">
+          <div class="row">
+            <label>내 돌 <select id="side"><option value="1">흑(먼저)</option><option value="-1">백(나중)</option></select></label>
+            <label>난이도 <select id="level"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
+          </div>
+          <div class="row">
+            <button class="btn primary" type="button" id="newBtn">새 게임</button>
+            <button class="btn" type="button" id="undoBtn">무르기</button>
+          </div>
+          <div class="othello-score"><span class="b" id="scoreB">2</span><span class="w" id="scoreW">2</span></div>
+          <details class="fold">
+            <summary>규칙</summary>
+            <div class="fold-body"><ul class="game-rules">
+              <li>둘 곳이 없으면 차례가 자동으로 넘어갑니다.</li>
+              <li>둘 다 둘 곳이 없으면 끝나고, 돌이 많은 쪽이 이깁니다.</li>
+              <li>모서리는 뒤집히지 않아 유리합니다.</li>
+            </ul></div>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <script src="js/othello-core.js"></script>
+    <script src="js/othello-app.js"></script>
+  </body>
+</html>

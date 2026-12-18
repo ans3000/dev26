@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>블랙잭 — 딜러(컴퓨터)와 대결 | 앤스 실험실</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/games.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body>
+    <main>
+      <div class="page-title">
+        <h1>블랙잭</h1>
+        <p class="muted">딜러(컴퓨터)와 1:1 블랙잭. 21에 가깝게 만들되 넘으면 집니다. 칩은 이 브라우저에 저장됩니다.</p>
+      </div>
+      <div class="game-wrap">
+        <section class="panel">
+          <p class="game-status" id="status"></p>
+          <div class="bj-table" id="table"></div>
+          <div class="row bj-controls" id="controls"></div>
+        </section>
+        <aside class="panel game-side">
+          <div class="bj-chips">보유 칩 <b id="chips">0</b></div>
+          <div class="row">
+            <label class="inline"><input type="checkbox" id="hint" /> 기본 전략 힌트</label>
+            <button class="btn small danger" type="button" id="resetBtn">칩 초기화</button>
+          </div>
+          <p class="muted" id="record"></p>
+          <details class="fold">
+            <summary>규칙</summary>
+            <div class="fold-body"><ul class="game-rules">
+              <li>카드 합이 21에 가까운 쪽이 이깁니다. J·Q·K는 10, A는 1 또는 11입니다.</li>
+              <li>처음 두 장으로 21(블랙잭)이면 1.5배를 받습니다. 딜러도 블랙잭이면 무승부.</li>
+              <li>히트: 한 장 더 · 스탠드: 멈춤 · 더블: 판돈 2배로 한 장만 더 · 스플릿: 같은 숫자 두 장을 두 핸드로 나눔(최대 4핸드, A는 한 장씩만).</li>
+              <li>딜러는 16 이하면 반드시 받고 17 이상(소프트 17 포함)이면 멈춥니다. 카드는 4덱을 섞어 쓰고, 1/4 아래로 줄면 새로 섞습니다.</li>
+            </ul></div>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <script src="js/blackjack-core.js"></script>
+    <script src="js/blackjack-app.js"></script>
+  </body>
+</html>

@@ -15,7 +15,7 @@
     // 예전에 저장된 'yes_no'는 합쳐진 원 카드로 연다
     spreadId: store.get("tarot-spread", "daily") === "yes_no" ? "one_card" : store.get("tarot-spread", "daily"),
     topic: T.TOPICS[store.get("tarot-topic", "total")] ? store.get("tarot-topic", "total") : "total",
-    deckSize: store.get("tarot-deck", 78) === 22 ? 22 : 78, // 78장 전체 또는 메이저 22장
+    deckSize: store.get("tarot-deck", 22) === 78 ? 78 : 22, // 기본은 메이저 22장, 78장 전체도 고를 수 있다
     deck: [],       // 섞인 78장 {card, reversed}
     picks: [],      // 고른 카드
     opened: new Set(),

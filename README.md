@@ -1,6 +1,6 @@
-# LAB26
+# 앤스 실험실
 
-명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 산통점 · 추첨기(룰렛/가라폰/슬롯머신/핀볼)를 담은 정적 사이트.
+명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 산통점 · 추첨기(룰렛/가라폰/슬롯머신/핀볼) · 게임(증강 체스/증강 장기/오셀로/블랙잭, 컴퓨터 대전)을 담은 정적 사이트.
 외부 라이브러리·폰트 없이 동작하고, `docs/index.html`을 그냥 열어도(file://) 돌아간다.
 
 ## GitHub Pages 배포
@@ -11,11 +11,14 @@
 ## 구조
 ```
 docs/
-  index.html ark.html gacha.html saju.html tarot.html omikuji.html santong.html draw.html
+  index.html ark.html gacha.html saju.html group.html(단체 궁합) tarot.html omikuji.html santong.html draw.html
+  chess.html janggi.html othello.html blackjack.html  ← 게임(컴퓨터 대전), 로직은 js/*-core.js, 공용 스타일 css/games.css
+             augment-core.js / augment-ui.js: 증강(말 능력·칸 효과) 규칙과 화면, 체스·장기 공용
   css/       style.css(공통) + 페이지별
   js/        common.js(난수·DOM·저장) snapshot.js(결과 → PNG 이미지 저장)
+             saju-explain.js(사주 계산·궁합 쉬운 풀이, 사주·단체 궁합 화면 공용)
              *-core.js  순수 로직(node로 테스트)   *-app.js  화면
-             draw-engines.js(룰렛·슬롯·가라폰) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 8개) draw-ladder.js(사다리·제비) dice-core.js(주사위 모양·회전) dice-app.js(코인·주사위 화면) draw-parse.js(txt/csv/xlsx)
+             draw-engines.js(룰렛·슬롯·가라폰·캡슐뽑기) draw-pinball.js(물리·순위) draw-pinball-maps.js(맵 8개) draw-ladder.js(사다리·제비) draw-parse.js(txt/csv/xlsx)
   data/      operators.js, saju.js, tarot.js, omikuji.js, santong.js  ← tools/build_data.py 가 만든다
   images/ops/ 오퍼레이터 아이콘
 tools/       build_data.py, gen_saju_ref.py(사주 기준값 생성), data/gunghap-data.json(궁합 규칙·점수·문구), data/omikuji.json(오미쿠지 단계·확률·문구), data/santong.json(주역 64괘·384효)

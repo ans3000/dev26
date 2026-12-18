@@ -528,6 +528,214 @@
     destroy() { cancelAnimationFrame(this.raf); clearTimeout(this.spinTimer); }
   }
 
+  /** 캡슐 한 개. open(0~1)이 커질수록 윗반쪽이 떨어져 나간다. */
+  function drawCapsule(ctx, x, y, r, color, angle, open = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const half = (from, to, fill) => {
+      ctx.beginPath(); ctx.arc(0, 0, r, from, to); ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(0,0,0,.2)"; ctx.stroke();
+    };
+    half(0, Math.PI, "#f6f7fb"); // 아랫반쪽
+    ctx.save();
+    if (open) { ctx.translate(-open * r * 0.9, -open * r * 1.4); ctx.rotate(-open * 0.7); }
+    half(Math.PI, TAU, color); // 윗반쪽
+    ctx.restore();
+    if (!open) {
+      ctx.beginPath(); ctx.arc(-r * 0.35, -r * 0.4, r * 0.22, 0, TAU);
+      ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  class Capsule {
+    constructor(stage, ui) {
+      this.ui = ui;
+      Object.assign(this, makeCanvas(stage, 620, 470));
+      this.cx = 310; this.cy = 165; this.R = 135;
+      this.balls = []; this.entries = []; this.out = null;
+      this.knob = 0; this.stir = false; this.timers = [];
+      this.noButton = true; // START 버튼 없이 레버를 눌러 진행
+      this.pulling = false;
+      this.help = "레버를 누르면 캡슐이 하나 나옵니다. 나온 캡슐을 눌러서 열어 보세요.";
+      this.canvas.addEventListener("pointerdown", (e) => {
+        const p = pointerPos(this.canvas, this.width, e);
+        const o = this.out;
+        if (o && o.state === "waiting" && Math.hypot(p.x - o.x, p.y - o.y) < 46) { this.open(); return; }
+        if (Math.hypot(p.x - 250, p.y - 372) < 50) this.pull();
+      });
+      this.loop = this.loop.bind(this);
+      this.prev = performance.now();
+      this.raf = requestAnimationFrame(this.loop);
+    }
+
+    setEntries(entries) {
+      this.entries = entries;
+      const total = entries.reduce((s, e) => s + e.weight, 0);
+      const count = Math.min(40, Math.max(8, total));
+      this.balls = Array.from({ length: count }, (_, i) => {
+        const a = randomFloat() * TAU, d = randomFloat() * (this.R - 30);
+        const idx = entries.length ? pickIndexByWeight(entries, (i + 0.5) / count) : 0;
+        return { x: this.cx + Math.cos(a) * d, y: this.cy + Math.sin(a) * d, vx: 0, vy: 0, ang: randomFloat() * TAU, color: colorFor(idx) };
+      });
+      this.settle();
+      this.out = null;
+    }
+
+    /** 레버를 눌러 앱에 추첨을 요청한다. 진행 중이면 무시. */
+    pull() {
+      if (this.pulling) return;
+      this.pulling = true;
+      this.ui.requestDraw((winner) => this.start(winner)).finally(() => { this.pulling = false; });
+    }
+
+    later(fn, ms) { this.timers.push(setTimeout(fn, ms)); }
+
+    /** 캡슐을 섞고 하나 내보낸 뒤, 사용자가 열면(자동은 저절로) 당첨 이름으로 끝나는 Promise. */
+    start(winner, { auto = false } = {}) {
+      return new Promise((resolve) => {
+        this.finish = resolve; this.winner = winner; this.auto = auto; this.out = null;
+        if (this.balls.length) this.balls.pop();
+        this.ui.status("캡슐을 뽑는 중…");
+        // 레버는 초당 반 바퀴 남짓(4 rad/s)으로 정확히 한 바퀴만 돈다
+        this.stir = true;
+        this.knobFrom = this.knob % TAU;
+        this.knobT0 = performance.now();
+        this.knobDur = (TAU / 4) * 1000;
+        const until = this.knobT0 + this.knobDur;
+        const spin = () => {
+          if (performance.now() < until) { this.ui.tick(); this.later(spin, 90); return; }
+          this.stir = false;
+          this.knob = this.knobFrom + TAU;
+          this.drop();
+        };
+        spin();
+      });
+    }
+
+    autoStart(winner) { return this.start(winner, { auto: true }); }
+
+    drop() {
+      const idx = this.entries.findIndex((e) => e.name === this.winner.name);
+      this.out = { x: 410, y: 380, vy: -140, ang: -0.35, color: colorFor(Math.max(0, idx)), name: this.winner.name, state: "falling", open: 0 };
+    }
+
+    open() {
+      const o = this.out;
+      if (!o || o.state !== "waiting") return;
+      o.state = "opening"; o.t0 = performance.now();
+      this.ui.tick();
+      this.later(() => this.finish(o.name), 1900);
+    }
+
+    /** 통 안 캡슐을 바닥에 가라앉힌다. 처음 한 번만 돌리고, 이후엔 움직이지 않는다. */
+    settle() {
+      for (let i = 0; i < 240; i++) this.stepBalls(1 / 120);
+      for (const b of this.balls) { b.vx = 0; b.vy = 0; }
+    }
+
+    stepBalls(dt) {
+      const { cx, cy } = this;
+      const inner = this.R - 14;
+      for (const b of this.balls) {
+        b.vy += 1100 * dt;
+        b.x += b.vx * dt; b.y += b.vy * dt; 
+        const dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy) || 1;
+        if (d > inner) {
+          const nx = dx / d, ny = dy / d;
+          b.x = cx + nx * inner; b.y = cy + ny * inner;
+          const vn = b.vx * nx + b.vy * ny;
+          if (vn > 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; }
+        }
+      }
+      for (let i = 0; i < this.balls.length; i++) {
+        for (let j = i + 1; j < this.balls.length; j++) {
+          const a = this.balls[i], b = this.balls[j];
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d > 0 && d < 28) {
+            const nx = dx / d, ny = dy / d, push = (28 - d) / 2;
+            a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+            const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (rel < 0) { const k = -rel * 0.8; a.vx -= k * nx; a.vy -= k * ny; b.vx += k * nx; b.vy += k * ny; }
+          }
+        }
+      }
+    }
+
+    physics(dt) {
+      if (this.stir) this.knob = this.knobFrom + TAU * Math.min(1, (performance.now() - this.knobT0) / this.knobDur);
+      const o = this.out;
+      if (o && o.state === "falling") {
+        o.vy += 1500 * dt; o.y += o.vy * dt;
+        if (o.y > 412) {
+          o.y = 412; o.vy = -o.vy * 0.38;
+          if (Math.abs(o.vy) < 60) {
+            o.vy = 0; o.state = "waiting"; o.ang = -0.2;
+            // 이 캡슐에만 걸리는 타이머(앞 판의 늦은 타이머가 다음 캡슐을 미리 열지 않게)
+            const openThis = () => { if (this.out === o) this.open(); };
+            if (this.auto) this.later(openThis, 700);
+            else { this.ui.status("캡슐을 눌러서 열어 보세요"); this.later(openThis, 8000); }
+          }
+        }
+      }
+    }
+
+    draw() {
+      const { ctx, width: W, height: H, cx, cy, R } = this;
+      const dark = isDark();
+      const line = dark ? "#4a505d" : "#d9dce3";
+      ctx.clearRect(0, 0, W, H);
+      // 몸통
+      const body = dark ? "#3a3f4b" : "#ffdac1";
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.roundRect(170, 292, 280, 164, 26); ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = line; ctx.stroke();
+      // 투명 통과 안의 캡슐
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU);
+      ctx.fillStyle = dark ? "rgba(255,255,255,.06)" : "rgba(168,216,234,.2)"; ctx.fill();
+      for (const b of this.balls) drawCapsule(ctx, b.x, b.y, 14, b.color, b.ang);
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU);
+      ctx.lineWidth = 6; ctx.strokeStyle = dark ? "#8a90a0" : "#c7ceea"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R - 14, Math.PI * 1.1, Math.PI * 1.35);
+      ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.stroke();
+      // 노브
+      const kx = 250, ky = 372;
+      ctx.beginPath(); ctx.arc(kx, ky, 40, 0, TAU);
+      ctx.fillStyle = dark ? "#2e323c" : "#fff"; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = line; ctx.stroke();
+      ctx.save(); ctx.translate(kx, ky); ctx.rotate(this.knob);
+      ctx.beginPath(); ctx.moveTo(-28, 0); ctx.lineTo(28, 0);
+      ctx.lineWidth = 12; ctx.lineCap = "round"; ctx.strokeStyle = "#ffb38a"; ctx.stroke();
+      ctx.restore();
+      // 배출구
+      ctx.fillStyle = dark ? "#23262e" : "#7a6a66";
+      ctx.beginPath(); ctx.roundRect(370, 366, 80, 80, 14); ctx.fill();
+      const o = this.out;
+      if (o) {
+        let p = 0;
+        if (o.state === "opening") p = easeOutCubic(Math.min(1, (performance.now() - o.t0) / 600));
+        drawCapsule(ctx, o.x, o.y, 26, o.color, o.ang * (1 - p), p);
+        if (p > 0) {
+          ctx.globalAlpha = p;
+          ctx.fillStyle = dark ? "#e8eaee" : "#2d2f36"; ctx.font = "700 24px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText(fitText(ctx, o.name, 200), o.x, o.y - 48);
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    loop(now) {
+      const dt = Math.min(0.033, (now - this.prev) / 1000);
+      this.prev = now;
+      for (let i = 0; i < 3; i++) this.physics(dt / 3);
+      this.draw();
+      this.raf = requestAnimationFrame(this.loop);
+    }
+
+    destroy() { cancelAnimationFrame(this.raf); this.timers.forEach(clearTimeout); }
+  }
+
   function pickIndexByWeight(entries, fraction) {
     const total = entries.reduce((s, e) => s + e.weight, 0);
     let point = fraction * total;
@@ -541,5 +749,5 @@
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = g; ctx.fill();
   }
 
-  root.DrawEngines = { Wheel, Slot, Garapon, makeCanvas, pointerPos, colorFor, fitText, drawBall };
+  root.DrawEngines = { Wheel, Slot, Garapon, Capsule, makeCanvas, pointerPos, colorFor, fitText, drawBall };
 })(window);

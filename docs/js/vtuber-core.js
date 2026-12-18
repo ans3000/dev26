@@ -16,7 +16,7 @@
 
   /**
    * 입력 → 사주를 낼 날짜·시각. 빈 값은 missing_data_rules대로 채우고, 무엇을 채웠는지 flags에 남긴다.
-   * input: { mode, month, day, birthYear, loreAge, ageFixed, refYear, birthHour, birthMinute, debut:{year,month,day,hour,minute} }
+   * input: { mode, month, day, birthYear, loreAge, refYear, birthHour, birthMinute, debut:{year,month,day,hour,minute} }
    */
   function resolveBirth(input) {
     const flags = [];
@@ -49,7 +49,7 @@
     const debut = input.debut;
     const age = input.loreAge;
     if (age !== null && age !== undefined && age !== "") {
-      const ref = input.ageFixed || !input.refYear ? (debut ? debut.year : input.refYear) : input.refYear;
+      const ref = input.refYear || (debut ? debut.year : input.refYear);
       if (!ref) throw new Error("나이를 쓰려면 데뷔 일시나 기준 연도가 필요합니다");
       const whole = Math.trunc(age);
       let year = ref - whole;
@@ -58,7 +58,7 @@
       const birthdayNotYet = debut && ref === debut.year && (month > debut.month || (month === debut.month && day > debut.day));
       if (Math.abs(whole) < 200 && birthdayNotYet) year -= 1;
       if (year >= MIN_YEAR && year <= MAX_YEAR) {
-        flags.push(`${input.ageFixed ? "나이 고정형 " : ""}${whole.toLocaleString()}세(${ref}년 기준) → ${year}년생으로 계산`);
+        flags.push(`${whole.toLocaleString()}세(${ref}년 기준) → ${year}년생으로 계산`);
         return year;
       }
       // 달력 표(1901~2099) 밖이면: 60갑자는 60년마다 돌아오므로 같은 간지가 되는 가까운 연도로 바꾼다.

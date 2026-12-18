@@ -6,7 +6,7 @@
  * 이미지는 브라우저 안에서만 만들어지고 어디로도 보내지 않는다.
  *
  * Snapshot.openDialog({ title, nodes, filename, extra, heading }) — 미리보기 팝업(이미지 저장 + extra 버튼).
- * heading: false면 이미지 맨 위 제목 줄을 빼고 날짜는 아래쪽에 적는다(결과에 이미 제목이 있을 때).
+ * heading: false면 이미지 맨 위 제목 줄을 빼고 날짜만 아래쪽에 적는다(결과에 이미 제목이 있을 때).
  */
 (function (root) {
   "use strict";
@@ -96,7 +96,7 @@
     const host = el("div", { class: "snap-host", style: `width:${w}px` },
       heading ? el("div", { class: "snap-head" }, el("b", {}, title), el("span", {}, today())) : null,
       ...nodes.map((n) => (n.isConnected ? n.cloneNode(true) : n)),
-      el("div", { class: "snap-foot" }, heading ? "LAB26" : `${today()} · LAB26`));
+      heading ? null : el("div", { class: "snap-foot" }, today()));
     host.querySelectorAll("button, .no-snap, input[type=file]").forEach((n) => n.remove());
     document.body.append(host);
     try {

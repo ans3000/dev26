@@ -66,7 +66,7 @@
     }
     return {
       name, mode: $("#vt-mode").value, month: num("#vt-month"), day: num("#vt-day"),
-      birthYear: num("#vt-year"), loreAge: num("#vt-age"), ageFixed: $("#vt-ageFixed").checked,
+      birthYear: num("#vt-year"), loreAge: num("#vt-age"),
       birthHour: bh, birthMinute: bm, debut, daewoonGender: $("#vt-gender").value,
       species: $("#vt-species").value, colors, flavorOn: $("#vt-flavor").checked,
       // 저장·복원용 원래 값
@@ -78,7 +78,7 @@
     if (!v) return;
     $("#vt-name").value = v.name || ""; $("#vt-mode").value = v.mode || "character";
     $("#vt-month").value = v.month ?? ""; $("#vt-day").value = v.day ?? "";
-    $("#vt-year").value = v.birthYear ?? ""; $("#vt-age").value = v.loreAge ?? ""; $("#vt-ageFixed").checked = Boolean(v.ageFixed);
+    $("#vt-year").value = v.birthYear ?? ""; $("#vt-age").value = v.loreAge ?? "";
     $("#vt-time").value = v.raw?.time || ""; $("#vt-debutDate").value = v.raw?.debutDate || ""; $("#vt-debutTime").value = v.raw?.debutTime || "20:00";
     // 예전에 저장된 종족이 목록에서 바뀌었으면(예: '엘프·정령·요정') 선택 안 함으로 둔다
     $("#vt-gender").value = ["남", "여", "무성"].includes(v.daewoonGender) ? v.daewoonGender : "여";

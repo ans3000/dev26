@@ -35,7 +35,7 @@ h2 { font-size: 1.15rem; margin: 0 0 .75rem; }
   position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 1rem;
   padding: .6rem 1.2rem; background: var(--panel); border-bottom: 1px solid var(--line);
 }
-.brand { font-weight: 800; letter-spacing: .12em; color: var(--text); text-decoration: none; }
+.brand { font-weight: 800; letter-spacing: .02em; white-space: nowrap; color: var(--text); text-decoration: none; }
 .brand::before { content: "■ "; color: var(--accent-2); }
 .site-nav { display: flex; gap: .25rem; flex-wrap: wrap; flex: 1; }
 .site-nav a { padding: .35rem .7rem; border-radius: 6px; color: var(--muted); text-decoration: none; }

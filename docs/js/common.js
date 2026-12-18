@@ -96,10 +96,16 @@
     ["tarot.html", "타로"],
     ["omikuji.html", "오미쿠지"],
     ["santong.html", "산통점"],
-    ["뽑기", [
-      ["draw.html", "추첨 · 팀 나누기"],
-      ["dice.html#coin", "코인 토스"],
-      ["dice.html#dice", "주사위"],
+    ["동아리 · 크루", [
+      ["group.html", "궁합 보기"],
+      ["draw.html#team", "팀 나누기"],
+    ]],
+    ["draw.html", "뽑기"],
+    ["게임", [
+      ["chess.html", "증강 체스"],
+      ["janggi.html", "증강 장기"],
+      ["othello.html", "오셀로"],
+      ["blackjack.html", "블랙잭"],
     ]],
   ];
 
@@ -135,7 +141,7 @@
       },
     }, "◐");
     document.body.prepend(el("header", { class: "site-header" },
-      el("a", { class: "brand", href: "index.html" }, "LAB26"), nav, themeButton));
+      el("a", { class: "brand", href: "index.html" }, "앤스 실험실"), nav, themeButton));
   }
 
   function toast(message) {

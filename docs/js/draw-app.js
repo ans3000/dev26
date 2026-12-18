@@ -4,7 +4,7 @@
   const { el, $, $$, store, toast, weightedPick } = Common;
   const Engines = DrawEngines;
   const SAVE_KEY = "draw-v1";
-  const ENGINE_CLASSES = { wheel: Engines.Wheel, garapon: Engines.Garapon, slot: Engines.Slot, pinball: Engines.Pinball, ladder: Engines.Ladder, lots: Engines.Lots, team: Engines.TeamMaker };
+  const ENGINE_CLASSES = { wheel: Engines.Wheel, garapon: Engines.Garapon, capsule: Engines.Capsule, slot: Engines.Slot, pinball: Engines.Pinball, ladder: Engines.Ladder, lots: Engines.Lots, team: Engines.TeamMaker };
 
   const saved = store.get(SAVE_KEY, {});
   const state = {
@@ -23,7 +23,7 @@
     autoOn: state.autoOn, autoCount: state.autoCount,
   });
   // 자동 진행: 룰렛·가라폰·슬롯(횟수 지정)과 사다리(횟수 없음). 핀볼·제비뽑기·팀 나누기는 없음
-  const autoSupported = () => ["wheel", "garapon", "slot", "ladder"].includes(state.engineKey);
+  const autoSupported = () => ["wheel", "garapon", "capsule", "slot", "ladder"].includes(state.engineKey);
   const autoActive = () => state.autoOn && autoSupported();
   const autoHasCount = () => !(state.engine && state.engine.autoNoCount);
   let autoRun = null; // 자동 추첨 중이면 { cancel }
@@ -241,7 +241,7 @@
   }
 
 
-  const METHOD_LABEL = { wheel: "룰렛", garapon: "가라폰", slot: "슬롯머신", pinball: "핀볼", ladder: "사다리타기", lots: "제비뽑기" };
+  const METHOD_LABEL = { wheel: "룰렛", garapon: "가라폰", capsule: "캡슐뽑기", slot: "슬롯머신", pinball: "핀볼", ladder: "사다리타기", lots: "제비뽑기" };
 
   function mountEngine() {
     if (state.engine) state.engine.destroy();
@@ -414,6 +414,15 @@
   }
 
   bindEvents();
+  // 주소 뒤 #team 같은 방식 이름으로 바로 열기(메뉴의 '팀 나누기' 등). 방식이 바뀌면 탭을 누른 것처럼 결과를 비운다
+  const engineFromHash = () => { const k = location.hash.slice(1); return ENGINE_CLASSES[k] ? k : null; };
+  const startKey = engineFromHash();
+  if (startKey && startKey !== state.engineKey) { state.winners = []; state.engineKey = startKey; }
+  window.addEventListener("hashchange", () => {
+    const k = engineFromHash();
+    if (!k || state.busy || k === state.engineKey) return;
+    state.winners = []; state.engineKey = k; mountEngine(); refreshAll();
+  });
   mountEngine();
   refreshAll();
 })();

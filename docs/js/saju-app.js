@@ -53,32 +53,10 @@
     }
   }
 
-  // ---------- 계산 ----------
-  function analyze(input) {
-    if (input.year < 1901 || input.year > 2099) throw new Error("1901~2099년만 계산할 수 있습니다");
-    const solar = input.calendar === "lunar"
-      ? S.lunarToSolar(input.year, input.month, input.day, input.leap, D.lunarMonths)
-      : validSolar(input);
-    const pillars = S.calcPillars({ ...input, ...solar }, D);
-    const idx = pillars.indexes;
-    return {
-      input, solar, pillars,
-      lunar: S.solarToLunar(solar.year, solar.month, solar.day, D.lunarMonths),
-      counts: S.elementCounts(idx),
-      ys: S.yongsin(idx),
-      sinsal: S.sinsal(idx, D.sinsalRules),
-      daewoon: S.daewoon(pillars, input.gender, D),
-    };
-  }
-
-  function validSolar({ year, month, day }) {
-    const date = new Date(Date.UTC(year, month - 1, day));
-    if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) throw new Error("없는 날짜입니다");
-    return { year, month, day };
-  }
+  // ---------- 계산 (saju-explain.js에서 같이 씀) ----------
+  const { analyze, section, easyWhy, detailParts } = SajuExplain;
 
   // ---------- 보고서 ----------
-  const section = (title, ...children) => el("section", { class: "panel" }, el("h2", {}, title), ...children);
   const elOfStem = (i) => S.STEMS[i % 10][2];
   const elOfBranch = (i) => S.BRANCHES[i % 12][2];
 
@@ -253,11 +231,8 @@
           el("div", { class: "compat-ring", style: `--p:${c.score}` }, el("b", {}, c.score)),
           el("div", {}, el("h2", { style: "margin:0" }, c.grade), el("p", {}, c.summary),
             el("p", { class: "muted" }, `${names.a}: ${pillarsText(me)} · ${names.b}: ${pillarsText(partner)}`)))),
-      section("항목별 풀이", el("p", { class: "muted" }, `기본 ${c.base}점에서 더하고 뺍니다.`),
-        ...c.parts.map((part) => el("div", { class: `compat-part ${part.score > 0 ? "plus" : part.score < 0 ? "minus" : ""}` },
-          el("span", { class: "pt" }, `${part.score > 0 ? "+" : ""}${Math.round(part.score * 10) / 10}`),
-          el("b", {}, part.part), part.relation ? el("span", { class: "muted" }, ` ${part.relation}`) : null,
-          el("p", { style: "margin:.2rem 0 0" }, part.text)))),
+      section("쉽게 보는 궁합 풀이", ...easyWhy(c)),
+      section("자세한 풀이 (용어 · 점수)", el("details", {}, el("summary", {}, "점수 근거 펼치기"), ...detailParts(c))),
       section("두 사람 오행", ...S.ELEMENTS.map((e) => el("div", { class: "bar-row", style: "grid-template-columns:2.5rem 1fr 1fr" },
         el("b", {}, e), el("span", {}, `${names.a} ${"●".repeat(c.counts.a[e]) || "-"}`), el("span", {}, `${names.b} ${"●".repeat(c.counts.b[e]) || "-"}`)))),
       section("올해 · 내년 두 사람 흐름", ...together),
