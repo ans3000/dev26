@@ -1,4 +1,4 @@
-// 버튜버·캐릭터 사주와 타로(가챠 운세) 순수 로직 테스트.
+// 버튜버·캐릭터 사주와 타로 순수 로직 테스트.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -115,28 +115,6 @@ test("타로: 같은 카드가 두 번 나오지 않고, 역방향 끄면 모두
   assert.ok(T.drawCards(TD.cards, 78, { reversedOn: false }).every((p) => !p.reversed));
 });
 
-test("타로: 예/아니오는 정방향 = 예, 역방향 = 아니오", () => {
-  assert.equal(T.yesNo({ card: TD.cards[0], reversed: false }).answer, "예");
-  assert.equal(T.yesNo({ card: TD.cards[0], reversed: true }).answer, "아니오");
-});
-
-test("가챠 운세: 수레바퀴·태양·별 정방향이면 10연차, 탑·달·펜타클 역방향이면 존버", () => {
-  const byId = (id, reversed = false) => ({ card: TD.cards.find((c) => c.id === id), reversed });
-  const good = T.gachaFortune([byId("major_10"), byId("major_19"), byId("major_17")]);
-  assert.equal(good.verdict.title, "지금이 기회! 10연차 GO");
-  assert.equal(good.luckyPulls, 10);
-  const bad = T.gachaFortune([byId("major_16"), byId("major_18"), byId("pentacles_05", true)]);
-  assert.equal(bad.verdict.title, "존버하세요");
-  assert.ok(good.luck > bad.luck && bad.luck >= 5 && good.luck <= 99);
-});
-
-test("가챠 운세: 무작위 3장이어도 항상 판정·수치가 나온다", () => {
-  for (let i = 0; i < 200; i++) {
-    const g = T.gachaFortune(T.drawCards(TD.cards, 3));
-    assert.ok(g.verdict && g.luck >= 5 && g.luck <= 99 && g.luckyHour >= 0 && g.luckyHour < 24);
-  }
-});
-
 test("타로: 메이저 번호는 로마 숫자", () => {
   assert.deepEqual([0, 4, 9, 14, 19, 21].map(T.toRoman), ["0", "IV", "IX", "XIV", "XIX", "XXI"]);
 });
@@ -221,7 +199,6 @@ test("메이저 22장 덱으로도 모든 스프레드가 된다(켈틱 크로�
   assert.ok(picks.every((p) => p.card.arcana === "major"));
   assert.ok(T.dailyFortune(picks.slice(0, 4)).summary);
   assert.ok(T.threeCardFortune(picks.slice(0, 3), "money").flow);
-  assert.ok(T.gachaFortune(picks.slice(0, 3)).verdict);
 });
 
 test("버튜버: 시청자 궁합은 전체 시청자(60일주) 기준", () => {

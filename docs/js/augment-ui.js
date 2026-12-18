@@ -28,27 +28,40 @@
   function renderPanel(box, ui) {
     box.replaceChildren();
     if (ui.phase === "wait") { box.append(el("p", { class: "muted" }, "상대 차례에는 증강을 고를 수 없습니다.")); return; }
+    if (ui.phase === "none") { box.append(el("p", { class: "muted" }, ui.note || "이번 턴에는 증강이 없습니다.")); return; }
     if (ui.phase === "move") { box.append(el("p", { class: "muted" }, ui.done ? `이번 턴 증강: ${ui.done}. 이제 말을 움직이세요.` : "이번 턴 증강을 건너뛰었습니다. 말을 움직이세요.")); return; }
     if (ui.phase === "target") {
       const def = A.LIST[ui.chosen];
-      box.append(el("p", { class: "aug-guide" }, `${def.icon} ${def.name}: ${def.type === "field" ? "판에서 효과를 깔 칸을" : "판에서 능력을 줄 내 말을"} 누르세요.`),
+      const what = { field: "효과를 깔 칸을", enemy: "마법을 맞힐 상대 말을", area: "마법을 떨어뜨릴 가운데 칸을(둘레 3×3)", revive: "되살릴 빈칸을", instant: "내 말을" }[def.type] || "능력을 줄 내 말을";
+      box.append(el("p", { class: "aug-guide" }, `${def.icon} ${def.name}: 판에서 ${what} 누르세요.`),
         el("button", { class: "btn small", type: "button", onclick: ui.onCancel }, "다른 카드 고르기"));
       return;
     }
     box.append(el("div", { class: "aug-cards" }, ui.offers.map((id) => {
       const d = A.LIST[id];
-      return el("button", { class: `aug-card ${d.type}`, type: "button", onclick: () => ui.onPick(id) },
+      return el("button", { class: `aug-card ${d.type} ${d.rarity}`, type: "button", onclick: () => ui.onPick(id) },
         el("span", { class: "aug-icon" }, d.icon), el("b", {}, d.name),
-        el("small", {}, { ability: "말 능력", instant: "말 강화", global: "소환", field: "칸 효과" }[d.type]),
+        el("small", {}, `${A.RARITY[d.rarity].name} · ${KIND[d.type]}`),
         el("span", { class: "aug-desc" }, d.desc));
     })), el("button", { class: "btn small", type: "button", onclick: ui.onSkip }, "이번 턴은 건너뛰기"));
   }
 
-  /** 기보에 남길 문장. */
-  function logText(who, lastAug, nameOf) {
-    const d = A.LIST[lastAug.id];
-    return `${who}: ${d.icon} ${d.name} → ${nameOf(lastAug.sq)}`;
+  const KIND = { ability: "말 능력", instant: "말 강화", global: "즉시", field: "칸 효과", enemy: "공격 마법", area: "범위 마법", revive: "부활" };
+
+  /** 기보에 남길 문장. nameOf(sq, piece?)는 칸·말 이름. */
+  function logText(who, last, nameOf) {
+    const d = A.LIST[last.id];
+    let text = `${who}: ${d.icon} ${d.name}`;
+    if (last.removed && last.removed.length) text += ` → ${last.removed.map((r) => nameOf(r.sq, r.piece)).join(", ")} 쓰러짐`;
+    else if (last.frozen && last.frozen.length) text += ` → ${last.frozen.length}개 얼림`;
+    else if (last.id === "meteor" || last.id === "blizzard") text += " → 빗나감";
+    else if (last.piece) text += ` → ${nameOf(last.sq, last.piece)} 부활`;
+    else if (last.sq !== null && last.sq !== undefined) text += ` → ${nameOf(last.sq)}`;
+    return text;
   }
 
-  root.AugmentUI = { badges, fieldMark, renderPanel, logText };
+  /** 범위 마법 미리보기에 쓸 3×3 칸들. */
+  const areaOf = (sq, geo) => new Set(A.around(sq, geo));
+
+  root.AugmentUI = { badges, fieldMark, renderPanel, logText, areaOf, KIND };
 })(window);

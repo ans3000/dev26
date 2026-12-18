@@ -12,7 +12,11 @@
   const RULES = {
     geo: GEO, king: "K", pawn: "P",
     upgrade: { P: "N", N: "R", B: "R", R: "Q" },
+    minor: "PNB",
+    start: { P: 8, N: 2, B: 2, R: 2, Q: 1 },
+    worth: { P: 1, N: 3, B: 3, R: 5, Q: 9 },
     summonRows: (side) => (side === "w" ? [5, 6] : [1, 2]),
+    reviveRows: (side) => (side === "w" ? [7, 6] : [0, 1]),
     enemyTargets: (s) => pseudoMoves(Object.assign({}, s, { turn: other(s.turn), ep: -1 })).map((m) => m.to),
   };
 
@@ -53,17 +57,19 @@
   /** sq 칸을 by 색이 공격하고 있는가(증강 능력 포함). */
   function attacked(s, sq, by) {
     const b = s.board, r = sq >> 3, c = sq & 7;
+    // 얼어 있는 말은 공격하지 못한다
+    const is = (at, piece) => b[at] === piece && !(s.aug && s.aug[at] && A.frozen(s, at));
     for (const k in s.aug) if (b[k] && b[k][0] === by && A.extraTargets(s, GEO, +k).includes(sq)) return true;
     const pr = by === "w" ? r + 1 : r - 1; // 백 폰은 위(r-1)를 공격하므로 공격자는 아래 줄에 있다
-    for (const dc of [-1, 1]) if (on(pr, c + dc) && b[pr * 8 + c + dc] === by + "P") return true;
-    for (const [dr, dc] of KNIGHT) if (on(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === by + "N") return true;
-    for (const [dr, dc] of KING) if (on(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === by + "K") return true;
+    for (const dc of [-1, 1]) if (on(pr, c + dc) && is(pr * 8 + c + dc, by + "P")) return true;
+    for (const [dr, dc] of KNIGHT) if (on(r + dr, c + dc) && is((r + dr) * 8 + c + dc, by + "N")) return true;
+    for (const [dr, dc] of KING) if (on(r + dr, c + dc) && is((r + dr) * 8 + c + dc, by + "K")) return true;
     for (const [dirs, kinds] of [[ROOK, "RQ"], [BISHOP, "BQ"]]) {
       for (const [dr, dc] of dirs) {
         let rr = r + dr, cc = c + dc;
         while (on(rr, cc)) {
           const p = b[rr * 8 + cc];
-          if (p) { if (p[0] === by && kinds.includes(p[1])) return true; break; }
+          if (p) { if (p[0] === by && kinds.includes(p[1]) && is(rr * 8 + cc, p)) return true; break; }
           rr += dr; cc += dc;
         }
       }
@@ -79,7 +85,7 @@
     const b = s.board, t = s.turn, out = [];
     for (let sq = 0; sq < 64; sq++) {
       const p = b[sq];
-      if (!p || p[0] !== t) continue;
+      if (!p || p[0] !== t || (s.aug && s.aug[sq] && A.frozen(s, sq))) continue; // 얼어 있으면 못 움직인다
       const r = sq >> 3, c = sq & 7, kind = p[1];
       const start0 = out.length;
       const add = (to, extra) => {
@@ -154,7 +160,8 @@
     if (m.castle === "K") moved.push([m.to + 1, m.to - 1]);
     if (m.castle === "Q") moved.push([m.to - 2, m.to + 1]);
     const aug = A.moveAug(s, moved, [m.to, victim]);
-    const { field } = A.afterMove(s, b, aug, m.to);
+    const capAug = s.aug && (s.aug[m.to] || (victim >= 0 && s.aug[victim]));
+    const { field } = A.afterMove(s, b, aug, m.to, capAug);
     const castle = Object.assign({}, s.castle);
     if (m.piece[1] === "K") { castle[t + "K"] = false; castle[t + "Q"] = false; }
     for (const [sq, key] of [[63, "wK"], [56, "wQ"], [7, "bK"], [0, "bQ"]]) {
@@ -259,7 +266,10 @@
   const applyAugment = (s, id, sq, rand) => A.apply(s, id, sq, RULES, rand);
   const augmentTargets = (s, id) => A.targets(s, id, RULES);
   /** 컴퓨터의 증강 선택: 평가 + 둘 수 있는 수의 개수. */
-  const aiAugment = (s, offers, rand = Math.random) => A.aiPick(s, offers, RULES, (n) => evaluate(n) + legalMoves(n).length * 4, rand);
+  const aiAugment = (s, offers, rand = Math.random) => A.aiPick(s, offers, RULES, (n) => {
+    const moves = legalMoves(n).length;
+    return moves ? evaluate(n) + moves * 4 : -MATE; // 내 증강으로 내가 막히는 수는 피한다
+  }, rand);
 
   const api = { RULES, offerAugments, applyAugment, augmentTargets, aiAugment, initial, fromFEN, legalMoves, makeMove, status, inCheck, attacked, bestMove, evaluate, sqName, other };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

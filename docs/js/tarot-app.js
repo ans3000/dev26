@@ -4,15 +4,14 @@
   const { el, $, $$, store, toast } = Common;
   const T = TarotCore;
   const DATA = window.TAROT_DATA;
-  // 운세(오늘의 운세·주제별) → 기본 스프레드 → 가챠 운세 순서로 탭을 놓는다
-  // 예/아니오는 원 카드와 같은 1장이라 원 카드에 합친다(원 카드 결과에 예/아니오 답을 함께 보여 줌)
-  const ONE_CARD = { ...DATA.spreads.find((sp) => sp.id === "one_card"), name_ko: "원 카드 · 예/아니오",
-    positions: [{ index: 1, name: "오늘의 메시지 · 답", description: "지금 가장 필요한 조언, 질문에 대한 예/아니오" }] };
-  const SPREADS = [...T.FORTUNE_SPREADS, ...DATA.spreads.filter((sp) => sp.id !== "yes_no").map((sp) => (sp.id === "one_card" ? ONE_CARD : sp)), T.GACHA_SPREAD];
+  // 운세(오늘의 운세·주제별) → 기본 스프레드 순서로 탭을 놓는다(데이터의 예/아니오 스프레드는 쓰지 않는다)
+  const ONE_CARD = { ...DATA.spreads.find((sp) => sp.id === "one_card"), name_ko: "원 카드",
+    positions: [{ index: 1, name: "오늘의 메시지", description: "지금 가장 필요한 조언" }] };
+  const SPREADS = [...T.FORTUNE_SPREADS, ...DATA.spreads.filter((sp) => sp.id !== "yes_no").map((sp) => (sp.id === "one_card" ? ONE_CARD : sp))];
   const SUIT_MARK = { wands: "火", cups: "水", swords: "風", pentacles: "地" };
 
   const state = {
-    // 예전에 저장된 'yes_no'는 합쳐진 원 카드로 연다
+    // 예전에 저장된 'yes_no'는 원 카드로 연다(없어진 '가챠 운세'는 spread()가 첫 탭으로 돌린다)
     spreadId: store.get("tarot-spread", "daily") === "yes_no" ? "one_card" : store.get("tarot-spread", "daily"),
     topic: T.TOPICS[store.get("tarot-topic", "total")] ? store.get("tarot-topic", "total") : "total",
     deckSize: store.get("tarot-deck", 22) === 78 ? 78 : 22, // 기본은 메이저 22장, 78장 전체도 고를 수 있다
@@ -79,7 +78,7 @@
     const need = spread().card_count;
     $("#spreadInfo").textContent = state.deck.length
       ? `카드 ${need}장을 골라 주세요 — ${state.picks.length}/${need}`
-      : `${spread().id === "one_card" ? "예/아니오가 궁금하면 질문을 마음속으로 떠올리고 " : ""}'카드 섞기'를 누르면 ${state.deckSize}장이 펼쳐집니다. ${spread().positions.map((p) => p.name).join(" · ")}`;
+      : `'카드 섞기'를 누르면 ${state.deckSize}장이 펼쳐집니다. ${spread().positions.map((p) => p.name).join(" · ")}`;
     const deck = $("#deck");
     deck.classList.toggle("locked", state.picks.length >= need);
     deck.replaceChildren(...state.deck.map((pick, i) => {
@@ -112,17 +111,11 @@
     if (s.id === "one_card") {
       const pick = state.picks[0];
       const r = T.reading(pick);
-      const yn = T.yesNo(pick);
       blocks.push(el("section", { class: "panel" },
         el("h2", {}, "오늘의 메시지"),
         el("p", { class: "flow" }, r.meaning),
-        el("p", { class: "muted" }, `${pick.card.name_ko}${pick.reversed ? " (역방향)" : ""} · ${r.keywords.join(", ")}`),
-        el("div", { class: "yn-box" },
-          el("div", { class: "muted" }, "떠올린 질문이 있다면"),
-          el("div", { class: "big-answer" }, yn.answer),
-          el("div", {}, yn.text))));
+        el("p", { class: "muted" }, `${pick.card.name_ko}${pick.reversed ? " (역방향)" : ""} · ${r.keywords.join(", ")}`)));
     }
-    if (s.id === "gacha") blocks.push(gachaBlock());
     if (s.id === "daily") blocks.push(state.topic === "total" ? dailyBlock() : threeCardBlock(state.topic, `오늘의 ${T.TOPICS[state.topic].label}`));
     if (s.id === T.TOPIC_SPREAD_ID) blocks.push(threeCardBlock("total", "쓰리 카드"));
     blocks.push(el("section", { class: "panel" },
@@ -176,20 +169,6 @@
       el("p", {}, f.advice),
       f.topic.suit && state.deckSize === 78 ? el("p", { class: "muted" }, `${DATA.suits[f.topic.suit].name_ko} 카드는 이 주제와 잘 맞는 카드로 보고 점수를 더 크게 칩니다. 미래 카드는 두 배로 칩니다.`)
         : el("p", { class: "muted" }, "미래 카드를 가장 크게(과거 0.5 · 현재 1 · 미래 2) 쳐서 별점을 냅니다."));
-  }
-
-  function gachaBlock() {
-    const g = T.gachaFortune(state.picks);
-    return el("section", { class: "panel" },
-      el("h2", {}, "오늘의 가챠 운세"),
-      el("div", { class: "gacha-box" },
-        el("div", { class: "luck-ring", style: `--p:${g.luck}` }, el("b", {}, `${g.luck}`, el("small", {}, "당첨 기운"))),
-        el("div", {},
-          el("h2", { style: "margin:0 0 .3rem" }, g.verdict.title),
-          el("p", {}, g.verdict.text),
-          el("p", {}, `행운의 횟수: ${g.luckyPulls}연차 · 행운의 시간: ${g.luckyHour}시 무렵`),
-          el("ul", {}, g.scored.map((p, i) => el("li", {}, `${T.GACHA_SPREAD.positions[i].name}: ${p.note} (${p.score > 0 ? "+" : ""}${p.score})`))),
-          el("a", { class: "btn small gold", href: "gacha.html" }, "이 기운으로 헤드헌팅 돌려 보기 →"))));
   }
 
   function render() { renderTabs(); renderTopics(); renderDeck(); renderSpread(); renderResult(); }

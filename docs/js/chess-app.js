@@ -13,8 +13,16 @@
   let state, history, log, me, level, selected = null, last = null, busy = false;
   let phase = "wait", offers = [], chosen = null, doneText = "";
 
-  const nameOf = (sq) => (state.board[sq] ? `${PIECE_KO[state.board[sq][1]]}(${C.sqName(sq)})` : C.sqName(sq));
-  const augOn = () => $("#augMode").value !== "off";
+  const nameIn = (s) => (sq, piece = s.board[sq]) => (piece ? `${PIECE_KO[piece[1]]}(${C.sqName(sq)})` : C.sqName(sq));
+  const nameOf = (sq, piece) => nameIn(state)(sq, piece);
+  // 증강 주기: "1"~"5"턴마다, "off"는 끔. 각 진영의 k번째 턴은 floor(ply/2) = k
+  const every = () => ($("#augMode").value === "off" ? 0 : +$("#augMode").value || 1);
+  const augOn = () => every() > 0 && Math.floor(state.ply / 2) % every() === 0;
+  const augNote = () => {
+    if (!every()) return "증강이 꺼져 있습니다(⚙에서 켤 수 있음).";
+    const left = every() - (Math.floor(state.ply / 2) % every());
+    return `증강은 ${every()}턴마다 — 다음 증강까지 ${left}턴`;
+  };
 
   function newGame() {
     me = $("#side").value === "random" ? (Math.random() < 0.5 ? "w" : "b") : $("#side").value;
@@ -47,7 +55,7 @@
     setTimeout(() => {
       if (augOn()) {
         const pick = C.aiAugment(state, C.offerAugments(state));
-        if (pick) { log.push(U.logText("컴", pick.state.lastAug, (sq) => (pick.state.board[sq] ? `${PIECE_KO[pick.state.board[sq][1]]}(${C.sqName(sq)})` : C.sqName(sq)))); state = pick.state; }
+        if (pick) { log.push(U.logText("컴", pick.state.lastAug, nameIn(pick.state))); state = pick.state; }
       }
       const m = C.bestMove(state, level);
       if (m) move(m);
@@ -61,12 +69,12 @@
     const before = state;
     state = C.makeMove(state, m);
     const trapped = !state.board[m.to] && before.board[m.from] && before.board[m.from][1] !== "K";
-    log.push(`${who}: ${GLYPH[m.piece[1]]} ${C.sqName(m.from)}→${C.sqName(m.to)}${m.capture ? " ×" : ""}${m.promo ? "=" + GLYPH[m.promo] : ""}${m.castle ? (m.castle === "K" ? " (O-O)" : " (O-O-O)") : ""}${trapped ? " — 함정에 빠짐!" : ""}`);
+    log.push(`${who}: ${GLYPH[m.piece[1]]} ${C.sqName(m.from)}→${C.sqName(m.to)}${m.capture ? " ×" : ""}${m.promo ? "=" + GLYPH[m.promo] : ""}${m.castle ? (m.castle === "K" ? " (O-O)" : " (O-O-O)") : ""}${trapped ? (m.capture ? " — 가시에 찔려 함께 쓰러짐!" : " — 함정에 빠짐!") : ""}`);
     last = m;
   }
 
   function pickCard(id) {
-    if (AugmentCore.LIST[id].type === "global") return useAugment(id, null);
+    if (!AugmentCore.needsTarget(id)) return useAugment(id, null);
     chosen = id; phase = "target"; render();
   }
 
@@ -114,8 +122,19 @@
     return "QRBNP".split("").map((k) => GLYPH[k].repeat(Math.max(0, start[k] - now[k]))).join("");
   }
 
+  /** 범위 마법을 고르는 중이면, 마우스를 올린 칸 둘레 3×3을 미리 보여 준다. */
+  function areaPreview(board, geo) {
+    board.onmouseover = (e) => {
+      board.querySelectorAll(".aug-area").forEach((b) => b.classList.remove("aug-area"));
+      const b = e.target.closest("[data-sq]");
+      if (!b || phase !== "target" || AugmentCore.LIST[chosen].type !== "area") return;
+      for (const sq of U.areaOf(+b.dataset.sq, geo)) { const t = board.querySelector(`[data-sq="${sq}"]`); if (t) t.classList.add("aug-area"); }
+    };
+  }
+
   function render() {
     const st = C.status(state);
+    areaPreview($("#board"), C.RULES.geo);
     const moves = selected !== null ? C.legalMoves(state).filter((m) => m.from === selected) : [];
     const augTargets = phase === "target" ? new Set(C.augmentTargets(state, chosen)) : new Set();
     const checkSq = st.check ? state.board.indexOf(state.turn + "K") : -1;
@@ -129,7 +148,7 @@
         last && (last.from === sq || last.to === sq) ? "last" : "", selected === sq ? "sel" : "",
         sq === checkSq ? "check" : "", augTargets.has(sq) ? "aug-target" : "",
         hint ? (p || moves.some((m) => m.to === sq && m.enpassant) ? "hint cap" : "hint") : ""].join(" ");
-      board.append(el("button", { type: "button", class: cls, "aria-label": C.sqName(sq), onclick: () => clickSquare(sq) },
+      board.append(el("button", { type: "button", class: cls + (p && AugmentCore.frozen(state, sq) ? " frozen" : ""), dataset: { sq }, "aria-label": C.sqName(sq), onclick: () => clickSquare(sq) },
         U.fieldMark(state, sq, me),
         p ? el("span", { class: p[0] === "w" ? "pw" : "pb" }, GLYPH[p[1]]) : null,
         p ? U.badges(state, sq) : null,
@@ -149,7 +168,8 @@
     }
     U.renderPanel($("#augPanel"), {
       offers, chosen, done: doneText,
-      phase: st.over || busy || state.turn !== me ? "wait" : phase,
+      phase: st.over || busy || state.turn !== me ? "wait" : phase === "move" && !offers.length ? "none" : phase,
+      note: augNote(),
       onPick: pickCard, onSkip: () => { phase = "move"; render(); }, onCancel: () => { phase = "pick"; chosen = null; render(); },
     });
     $("#capMe").textContent = captured(C.other(me));
@@ -161,7 +181,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const saved = store.get("chess-opts", null);
-    if (saved) { $("#side").value = saved.side; $("#level").value = saved.level; if (saved.aug) $("#augMode").value = saved.aug; }
+    if (saved) { $("#side").value = saved.side; $("#level").value = saved.level; if (saved.aug) $("#augMode").value = saved.aug === "on" ? "1" : saved.aug; }
     $("#newBtn").addEventListener("click", newGame);
     $("#undoBtn").addEventListener("click", undo);
     $("#level").addEventListener("change", () => { level = $("#level").value; saveOpts(); });

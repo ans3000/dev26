@@ -17,8 +17,15 @@
   const pos = (sq) => `${(((sq % W) + 0.5) / W) * 100}%`;
   const posY = (sq) => `${((((sq / W) | 0) + 0.5) / H) * 100}%`;
   const where = (sq) => `${(sq / W) | 0}${sq % W}`; // 줄·칸 번호
-  const nameIn = (s) => (sq) => (s.board[sq] ? `${J.NAME[s.board[sq][1]]}(${where(sq)})` : `${where(sq)} 자리`);
-  const augOn = () => $("#augMode").value !== "off";
+  const nameIn = (s) => (sq, piece = s.board[sq]) => (piece ? `${piece[0] === "c" ? "초" : "한"} ${J.NAME[piece[1]]}(${where(sq)})` : `${where(sq)} 자리`);
+  // 증강 주기: "1"~"5"턴마다, "off"는 끔. 각 진영의 k번째 턴은 floor(ply/2) = k
+  const every = () => ($("#augMode").value === "off" ? 0 : +$("#augMode").value || 1);
+  const augOn = () => every() > 0 && Math.floor(state.ply / 2) % every() === 0;
+  const augNote = () => {
+    if (!every()) return "증강이 꺼져 있습니다(⚙에서 켤 수 있음).";
+    const left = every() - (Math.floor(state.ply / 2) % every());
+    return `증강은 ${every()}턴마다 — 다음 증강까지 ${left}턴`;
+  };
 
   function drawLines() {
     const svg = document.createElementNS(SVG_NS, "svg");
@@ -79,12 +86,12 @@
     if (m.pass) { log.push(`${side}: 한수쉼`); state = J.makeMove(state, m); last = null; return; }
     state = J.makeMove(state, m);
     const trapped = !state.board[m.to];
-    log.push(`${side}: ${J.NAME[m.piece[1]]} ${where(m.from)}→${where(m.to)}${m.capture ? ` (${J.NAME[m.capture[1]]} 잡음)` : ""}${trapped ? " — 함정에 빠짐!" : ""}`);
+    log.push(`${side}: ${J.NAME[m.piece[1]]} ${where(m.from)}→${where(m.to)}${m.capture ? ` (${J.NAME[m.capture[1]]} 잡음)` : ""}${trapped ? (m.capture ? " — 가시에 찔려 함께 쓰러짐!" : " — 함정에 빠짐!") : ""}`);
     last = m;
   }
 
   function pickCard(id) {
-    if (AugmentCore.LIST[id].type === "global") return useAugment(id, null);
+    if (!AugmentCore.needsTarget(id)) return useAugment(id, null);
     chosen = id; phase = "target"; render();
   }
 
@@ -130,8 +137,19 @@
     render();
   }
 
+  /** 범위 마법을 고르는 중이면, 마우스를 올린 자리 둘레 3×3을 미리 보여 준다. */
+  function areaPreview(board, geo) {
+    board.onmouseover = (e) => {
+      board.querySelectorAll(".aug-area").forEach((b) => b.classList.remove("aug-area"));
+      const b = e.target.closest("[data-sq]");
+      if (!b || phase !== "target" || AugmentCore.LIST[chosen].type !== "area") return;
+      for (const sq of U.areaOf(+b.dataset.sq, geo)) { const t = board.querySelector(`[data-sq="${sq}"]`); if (t) t.classList.add("aug-area"); }
+    };
+  }
+
   function render() {
     const st = J.status(state);
+    areaPreview($("#board"), J.RULES.geo);
     const moves = selected !== null ? J.legalMoves(state).filter((m) => m.from === selected) : [];
     const augTargets = phase === "target" ? new Set(J.augmentTargets(state, chosen)) : new Set();
     const checkSq = st.check ? state.board.indexOf(state.turn + "K") : -1;
@@ -144,7 +162,7 @@
       if (!p && !hint && !mark && !augTargets.has(sq) && !(last && last.from === sq)) continue;
       const cls = ["pt", hint ? (p ? "hint cap" : "hint") : "", selected === sq ? "sel" : "", augTargets.has(sq) ? "aug-target" : "",
         last && last.to === sq ? "last" : "", last && last.from === sq && !p ? "from" : "", sq === checkSq ? "check" : ""].join(" ");
-      board.append(el("button", { type: "button", class: cls, style: `left:${pos(sq)};top:${posY(sq)}`,
+      board.append(el("button", { type: "button", class: cls + (p && AugmentCore.frozen(state, sq) ? " frozen" : ""), dataset: { sq }, style: `left:${pos(sq)};top:${posY(sq)}`,
         "aria-label": p ? J.NAME[p[1]] : "빈 자리", onclick: () => clickPoint(sq) },
         mark,
         p ? el("span", { class: `pc ${p[0]} ${SIZE[p[1]] || ""}` }, HANJA[p[0]][p[1]]) : null,
@@ -167,7 +185,8 @@
     }
     U.renderPanel($("#augPanel"), {
       offers, chosen, done: doneText,
-      phase: st.over || busy || state.turn !== ME ? "wait" : phase,
+      phase: st.over || busy || state.turn !== ME ? "wait" : phase === "move" && !offers.length ? "none" : phase,
+      note: augNote(),
       onPick: pickCard, onSkip: () => { phase = "move"; render(); }, onCancel: () => { phase = "pick"; chosen = null; render(); },
     });
     const pts = J.score(state.board);
@@ -180,7 +199,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const saved = store.get("janggi-opts", null);
-    if (saved) { $("#setup").value = saved.setup; $("#level").value = saved.level; if (saved.aug) $("#augMode").value = saved.aug; }
+    if (saved) { $("#setup").value = saved.setup; $("#level").value = saved.level; if (saved.aug) $("#augMode").value = saved.aug === "on" ? "1" : saved.aug; }
     $("#newBtn").addEventListener("click", newGame);
     $("#undoBtn").addEventListener("click", undo);
     $("#passBtn").addEventListener("click", pass);

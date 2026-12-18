@@ -21,7 +21,11 @@
   const RULES = {
     geo: GEO, king: "K", pawn: "P",
     upgrade: { P: "H", A: "H", E: "H", H: "C", C: "R" },
+    minor: "PAEH",
+    start: { P: 5, A: 2, E: 2, H: 2, C: 2, R: 2 },
+    worth: POINT,
     summonRows: (side) => (side === "c" ? [5, 6] : [3, 4]),
+    reviveRows: (side) => (side === "c" ? [9, 8, 7] : [0, 1, 2]),
     enemyTargets: (s) => pseudoMoves(s, s.turn === "c" ? "h" : "c").map((m) => m.to),
   };
 
@@ -51,7 +55,7 @@
     const forward = side === "c" ? -1 : 1;
     for (let sq = 0; sq < W * H; sq++) {
       const p = board[sq];
-      if (!p || p[0] !== side) continue;
+      if (!p || p[0] !== side || (s.aug && s.aug[sq] && A.frozen(s, sq))) continue; // 얼어 있으면 못 움직이고 공격도 못 함
       const r = (sq / W) | 0, c = sq % W, kind = p[1];
       const start0 = out.length;
       const addSq = (to) => {
@@ -123,7 +127,7 @@
     if (!m.pass) {
       board[m.to] = board[m.from]; board[m.from] = null;
       aug = A.moveAug(s, [[m.from, m.to]], [m.to]);
-      ({ field } = A.afterMove(s, board, aug, m.to));
+      ({ field } = A.afterMove(s, board, aug, m.to, s.aug && s.aug[m.to]));
     } else ({ field } = A.afterMove(s, board, aug, -1));
     return { board, turn: other(s.turn), ply: s.ply + 1, aug, field };
   }
@@ -205,7 +209,10 @@
   const applyAugment = (s, id, sq, rand) => A.apply(s, id, sq, RULES, rand);
   const augmentTargets = (s, id) => A.targets(s, id, RULES);
   const aiAugment = (s, offers, rand = Math.random) =>
-    A.aiPick(s, offers, RULES, (n) => evaluate(n, n.turn) + legalMoves(n).length * 3, rand);
+    A.aiPick(s, offers, RULES, (n) => {
+      const moves = legalMoves(n);
+      return moves.length && !moves[0].pass ? evaluate(n, n.turn) + moves.length * 3 : -MATE;
+    }, rand);
 
   const api = { RULES, offerAugments, applyAugment, augmentTargets, aiAugment, W, H, NAME, POINT, initial, pseudoMoves, legalMoves, makeMove, status, inCheck, score, bestMove, palace, other };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

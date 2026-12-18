@@ -1,20 +1,10 @@
 /*
- * 타로 순수 로직: 카드 뽑기, 스프레드 풀이, 전체 흐름 요약, 예/아니오, 가챠 운세.
+ * 타로 순수 로직: 카드 뽑기, 스프레드 풀이, 전체 흐름 요약, 운세.
  * 카드·스프레드 데이터는 TAROT_DATA(tools/build_data.py가 tarot_data에서 만든다).
  */
 (function (root) {
   "use strict";
   const Common = root.Common || (typeof require !== "undefined" ? require("./common.js") : null);
-
-  // 가챠 운세는 데이터에 없는 이 사이트 전용 스프레드다
-  const GACHA_SPREAD = {
-    id: "gacha", name_ko: "가챠 운세", name_en: "Gacha Fortune", card_count: 3,
-    positions: [
-      { index: 1, name: "지금 내 가챠 기운", description: "오늘 뽑기 운의 흐름" },
-      { index: 2, name: "나올 것 같은 것", description: "결과로 다가오는 기운" },
-      { index: 3, name: "지갑의 조언", description: "얼마나, 언제 돌릴지" },
-    ],
-  };
 
   // ---------- 운세 ----------
   // 주제마다 잘 맞는 수트: 그 수트 카드가 나오면 점수를 더 크게 본다. total(전체운)은 수트 가중치 없음
@@ -187,59 +177,7 @@
     return { majors, upright, topSuit, lines };
   }
 
-  /** 예/아니오: 정방향 = 예, 역방향 = 아니오. 메이저면 더 분명한 답으로 본다. */
-  function yesNo(pick) {
-    const strong = pick.card.arcana === "major";
-    if (!pick.reversed) return { answer: "예", text: strong ? "분명한 예" : "예, 가능성이 높아요" };
-    return { answer: "아니오", text: strong ? "분명한 아니오" : "지금은 아니오, 때를 기다려요" };
-  }
-
-  // ---------- 가챠 운세 ----------
-  // 특별한 카드: 정방향/역방향 점수. 나머지는 정방향 +1, 역방향 −1(메이저는 ×1.5)
-  const GACHA_SPECIAL = {
-    major_10: [4, -3, "운명의 수레바퀴: 확률의 신이 지켜보고 있다"],
-    major_19: [3, -1, "태양: 화면이 금빛으로 물든다"],
-    major_17: [3, -1, "별: 바라던 픽업에 손이 닿는다"],
-    major_21: [3, -1, "세계: 도감 완성의 기운"],
-    major_01: [2, -2, "마법사: 원하는 것을 끌어오는 손"],
-    major_00: [1, -2, "바보: 무심코 누른 1연차가 터질 수도"],
-    major_16: [-3, -1, "탑: 천장까지 각오해야 할 수도"],
-    major_18: [-2, 0, "달: 확률표의 착시. 기대가 과하다"],
-    major_13: [-1, -1, "죽음: 이번 픽업은 보내 주는 것도 방법"],
-  };
-  const SUIT_GACHA = { wands: "기세", cups: "애정", swords: "판단", pentacles: "재화" };
-  const VERDICTS = [
-    { min: 6, title: "지금이 기회! 10연차 GO", text: "기운이 확실히 몰려 있어요. 미뤄 둔 픽업이 있다면 오늘입니다." },
-    { min: 3, title: "1연차로 간 보기", text: "나쁘지 않은 흐름이에요. 몇 번 돌려 보고 반응이 오면 이어 가세요." },
-    { min: 0, title: "무료 뽑기·일일 뽑기만", text: "애매한 날이에요. 재화는 아끼고 무료 기회만 챙기세요." },
-    { min: -Infinity, title: "존버하세요", text: "오늘은 지갑을 닫을 때. 다음 픽업이나 천장 확정 때를 노리세요." },
-  ];
-
-  function gachaCardScore(pick) {
-    const special = GACHA_SPECIAL[pick.card.id];
-    if (special) return { score: pick.reversed ? special[1] : special[0], note: special[2] };
-    let score = pick.reversed ? -1 : 1;
-    if (pick.card.arcana === "major") score *= 1.5;
-    // 펜타클(돈)이 역방향이면 지갑 경고를 한 번 더
-    if (pick.card.suit === "pentacles" && pick.reversed) score -= 1;
-    const theme = pick.card.suit ? SUIT_GACHA[pick.card.suit] : "운명";
-    return { score, note: `${theme}의 카드 ${pick.reversed ? "역방향: 흐름이 막혀 있다" : "정방향: 흐름이 열려 있다"}` };
-  }
-
-  /** 세 장으로 오늘의 가챠 운세. luck은 재미용 '당첨 기운' 수치(5~99). */
-  function gachaFortune(picks) {
-    const scored = picks.map((p) => ({ ...p, ...gachaCardScore(p) }));
-    const total = scored.reduce((s, p) => s + p.score, 0);
-    const verdict = VERDICTS.find((v) => total >= v.min);
-    const luck = Math.max(5, Math.min(99, Math.round(50 + total * 7)));
-    const third = picks[2] || picks[0];
-    // 조언 카드 번호로 '행운의 횟수·시간'을 정한다(재미 요소)
-    const luckyPulls = total >= 6 ? 10 : total >= 3 ? [1, 3, 5][third.card.number % 3] : 1;
-    const luckyHour = (third.card.number * 7 + (third.reversed ? 12 : 0)) % 24;
-    return { scored, total, verdict, luck, luckyPulls, luckyHour };
-  }
-
-  const api = { GACHA_SPREAD, FORTUNE_SPREADS, TOPICS, TOPIC_SPREAD_ID, STAR_WORD, dailyFortune, threeCardFortune, fortuneCardScore, areaReading, drawCards, reading, rankLabel, toRoman, summarize, yesNo, gachaFortune, gachaCardScore };
+  const api = { FORTUNE_SPREADS, TOPICS, TOPIC_SPREAD_ID, STAR_WORD, dailyFortune, threeCardFortune, fortuneCardScore, areaReading, drawCards, reading, rankLabel, toRoman, summarize };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TarotCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

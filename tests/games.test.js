@@ -152,3 +152,61 @@ test("증강: 컴퓨터끼리 증강을 쓰며 끝까지 둘 수 있다", () => 
     assert.ok(n > 0);
   }
 });
+
+test("증강 마법: 파이어볼·메테오·썬더볼트·라이트닝", () => {
+  const s = Chess.initial();
+  // 백 차례에 흑 나이트(b8=1)를 파이어볼로
+  const f = Chess.applyAugment(s, "fireball", 1);
+  assert.equal(f.board[1], null);
+  assert.deepEqual(f.lastAug.removed, [{ sq: 1, piece: "bN" }]);
+  assert.ok(!Chess.augmentTargets(s, "fireball").includes(3), "퀸은 파이어볼 대상이 아님");
+  assert.ok(!Chess.augmentTargets(s, "fireball").includes(4), "킹은 대상이 아님");
+  // 메테오: d7(11) 둘레 3×3 → 흑 말 c8 d8 e8(킹 제외) c7 d7 e7 = 5개
+  const m = Chess.applyAugment(s, "meteor", 11);
+  assert.equal(m.lastAug.removed.length, 5);
+  assert.equal(m.board[4], "bK");
+  // 썬더볼트: 붙은 폰으로 번져 최대 3개
+  const t = Chess.applyAugment(s, "thunder", 11);
+  assert.equal(t.lastAug.removed.length, 3);
+  assert.ok(t.lastAug.removed.every((r) => r.piece === "bP"));
+  // 라이트닝: 무작위 상대 말 하나(왕 제외)
+  const l = Chess.applyAugment(s, "lightning", null, () => 0);
+  assert.equal(l.lastAug.removed.length, 1);
+  assert.equal(l.lastAug.removed[0].piece[0], "b");
+});
+
+test("증강 마법: 빙결된 말은 움직이지도 체크하지도 못하고, 힐로 풀린다", () => {
+  // 흑 룩(a8)이 백 킹(a1)을 체크 중 → 백이 룩을 얼리면(같은 수 안에서) 체크가 풀린다
+  const g = Chess.fromFEN("r3k3/8/8/8/8/8/8/K7 w - -");
+  assert.ok(Chess.inCheck(g));
+  const iced = Chess.applyAugment(g, "iceArrow", 0);
+  assert.ok(!Chess.inCheck(iced), "얼어 있는 룩은 공격하지 못함");
+  const blackTurn = Chess.makeMove(iced, Chess.legalMoves(iced)[0]);
+  assert.ok(!Chess.legalMoves(blackTurn).some((m) => m.from === 0), "흑 차례에도 얼어 있어 못 움직임");
+  const healed = Chess.applyAugment(blackTurn, "heal", 0);
+  assert.ok(Chess.legalMoves(healed).some((m) => m.from === 0), "힐로 풀림");
+});
+
+test("증강: 가시는 잡은 말도 쓰러뜨리고, 소생은 잡힌 가장 강한 말을 되살린다", () => {
+  // 흑 폰(d5)에 가시, 백 폰(e4)이 잡으면 백 폰도 사라진다
+  let s = Chess.fromFEN("4k3/8/8/3p4/4P3/8/8/4K3 b - -");
+  s = Object.assign(Chess.applyAugment(s, "thorns", 27), { turn: "w" });
+  s = Chess.makeMove(s, Chess.legalMoves(s).find((m) => m.from === 36 && m.to === 27));
+  assert.equal(s.board[27], null);
+  // 퀸을 잃은 백이 소생하면 퀸이 1·2랭크 빈칸에
+  const lost = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq -");
+  const at = Chess.augmentTargets(lost, "revive");
+  assert.ok(at.length > 0 && at.every((sq) => sq >> 3 >= 6));
+  const r = Chess.applyAugment(lost, "revive", 59);
+  assert.equal(r.board[59], "wQ");
+  assert.equal(Chess.augmentTargets(Chess.initial(), "revive").length, 0, "잃은 말이 없으면 소생 불가");
+});
+
+test("증강: 카드 등급 비율(일반이 전설보다 훨씬 자주)", () => {
+  const count = {};
+  let seed = 1;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const s = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq -");
+  for (let i = 0; i < 3000; i++) for (const id of Aug.offer(s, Chess.RULES, rand, 1)) count[Aug.LIST[id].rarity] = (count[Aug.LIST[id].rarity] || 0) + 1;
+  assert.ok(count.common > count.rare && count.rare > count.epic && count.epic > 0, JSON.stringify(count));
+});

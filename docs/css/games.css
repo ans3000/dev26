@@ -93,7 +93,10 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .aug-cards { display: grid; gap: .35rem; margin-bottom: .4rem; }
 .aug-card { display: grid; grid-template-columns: 2.2rem 1fr auto; grid-template-areas: "icon name kind" "icon desc desc"; align-items: center; column-gap: .45rem; padding: .45rem .55rem; border: 2px solid var(--line); border-radius: 10px; background: var(--panel-2); cursor: pointer; text-align: left; transition: transform .12s, border-color .12s; animation: pop .3s ease both; }
 .aug-card:hover { transform: translateX(3px); border-color: var(--accent); }
-.aug-card.field { border-color: #9b6bd6; } .aug-card.instant, .aug-card.global { border-color: var(--accent-2); }
+/* 등급: 일반(회색) · 희귀(파랑) · 전설(금빛) */
+.aug-card.rare { border-color: #3b82f6; background: color-mix(in srgb, #3b82f6 8%, var(--panel-2)); }
+.aug-card.epic { border-color: #e0a100; background: linear-gradient(135deg, color-mix(in srgb, #f2b705 16%, var(--panel-2)), var(--panel-2)); box-shadow: 0 0 10px rgba(242, 183, 5, .35); }
+.aug-card.rare small { color: #3b82f6; } .aug-card.epic small { color: #c48a00; font-weight: 700; }
 .aug-card .aug-icon { grid-area: icon; font-size: 1.5rem; line-height: 1; text-align: center; }
 .aug-card b { grid-area: name; }
 .aug-card small { grid-area: kind; color: var(--muted); font-size: .72rem; }
@@ -138,3 +141,10 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .chip-btn { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 4px dashed #fff; color: #fff; font-weight: 800; cursor: pointer; box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
 .chip-btn:disabled { opacity: .4; cursor: not-allowed; }
 .chip-btn.c10 { background: #3b7fb8; } .chip-btn.c50 { background: #d64545; } .chip-btn.c100 { background: #2a2a2a; } .chip-btn.c500 { background: #8e44ad; }
+
+/* 빙결·범위 미리보기 */
+.chess-board .frozen .pw, .chess-board .frozen .pb { filter: drop-shadow(0 0 4px #7fd3ff) saturate(.4); opacity: .85; }
+.chess-board .frozen { background-image: linear-gradient(rgba(150, 215, 255, .45), rgba(150, 215, 255, .45)); }
+.janggi-board .frozen .pc { background: #d6f0ff; box-shadow: 0 0 8px #7fd3ff; }
+.chess-board .aug-area { box-shadow: inset 0 0 0 100px rgba(230, 80, 40, .45) !important; }
+.janggi-board .aug-area::after { background: rgba(230, 80, 40, .45) !important; border-color: #e65028 !important; }
