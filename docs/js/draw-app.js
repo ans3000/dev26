@@ -368,6 +368,16 @@
     }
   }
 
+  /** CSV 편집기(csv.html)가 자동 저장해 둔 문서를 명단으로 가져온다. 같은 사이트라 localStorage를 함께 쓴다. */
+  function importCsvDoc() {
+    const doc = store.get("csv-doc", null);
+    const rows = doc && Array.isArray(doc.rows) ? doc.rows.filter((r) => r.some((c) => String(c).trim())) : [];
+    if (!rows.length) { toast("CSV 편집기에 작성한 문서가 없습니다"); return; }
+    const { entries, info } = DrawParse.parseTable(rows);
+    if (!entries.length) { toast("CSV 편집기 문서에서 이름을 찾지 못했습니다"); return; }
+    addEntries(entries, `CSV 편집기 · ${doc.name || "문서"}: ${info}`);
+  }
+
   function bindEvents() {
     $("#noDup").checked = state.noDup;
     $("#sound").checked = state.sound;
@@ -383,6 +393,7 @@
       state.entries = []; $("#parseInfo").textContent = ""; refreshAll();
     });
     $("#fileInput").addEventListener("change", (e) => { if (e.target.files[0]) onFile(e.target.files[0]); e.target.value = ""; });
+    $("#csvDocBtn").addEventListener("click", importCsvDoc);
     $("#noDup").addEventListener("change", (e) => { state.noDup = e.target.checked; refreshAll(); });
     $("#sound").addEventListener("change", (e) => { state.sound = e.target.checked; save(); });
     $("#autoOn").checked = state.autoOn;
@@ -414,6 +425,11 @@
   }
 
   bindEvents();
+  // CSV 편집기의 '뽑기로 보내기'로 왔으면(?from=csv) 그 문서를 바로 가져오고 주소에서 표시를 지운다
+  if (new URLSearchParams(location.search).get("from") === "csv") {
+    importCsvDoc();
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   // 주소 뒤 #team 같은 방식 이름으로 바로 열기(메뉴의 '팀 나누기' 등). 방식이 바뀌면 탭을 누른 것처럼 결과를 비운다
   const engineFromHash = () => { const k = location.hash.slice(1); return ENGINE_CLASSES[k] ? k : null; };
   const startKey = engineFromHash();

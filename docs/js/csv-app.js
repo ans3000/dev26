@@ -433,6 +433,11 @@
     on("#newBtn", newDoc);
     on("#openBtn", () => $("#fileInput").click());
     on("#saveBtn", saveFile);
+    on("#toDrawBtn", () => { // 지금 내용을 바로 저장하고 뽑기 페이지에서 가져가게 한다
+      if (editing) endEdit(true);
+      clearTimeout(saveTimer); autosave();
+      location.href = "draw.html?from=csv";
+    });
     on("#undoBtn", () => restore(undoStack, redoStack));
     on("#redoBtn", () => restore(redoStack, undoStack));
     on("#rowAbove", () => insertRows(false));
