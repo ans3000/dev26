@@ -51,7 +51,7 @@
     const canMove = !busy && !state.over && state.turn === me ? new Set(O.moves(state.board, me)) : new Set();
     $("#board").replaceChildren(...state.board.map((v, i) => el("button", {
       type: "button", class: [canMove.has(i) ? "can" : "", i === last ? "last" : ""].join(" "),
-      "aria-label": "abcdefgh"[i & 7] + ((i >> 3) + 1), onclick: () => clickCell(i),
+      "aria-label": `${(i / O.N | 0) + 1}행 ${(i % O.N) + 1}열`, onclick: () => clickCell(i),
     }, v ? el("span", { class: "disc " + (v === 1 ? "b" : "w") }) : null)));
     const { black, white } = O.count(state.board);
     $("#scoreB").textContent = black; $("#scoreW").textContent = white;

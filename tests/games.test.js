@@ -32,13 +32,14 @@ test("체스: 체크메이트·스테일메이트를 알아보고, 컴퓨터가 
 
 test("오셀로: 시작 4수, 뒤집기, 끝까지 두면 64칸 이하로 끝난다", () => {
   const s = Othello.initial();
-  assert.deepEqual(Othello.moves(s.board, 1).sort((a, b) => a - b), [19, 26, 37, 44]);
-  const next = Othello.play(s, 19);
+  assert.equal(s.board.length, 24 * 24);
+  assert.deepEqual(Othello.moves(s.board, 1).sort((a, b) => a - b), [251, 274, 301, 324]);
+  const next = Othello.play(s, 251);
   assert.deepEqual(Othello.count(next.board), { black: 4, white: 1 });
   let g = Othello.initial(), n = 0;
-  while (!g.over) { g = Othello.play(g, Othello.bestMove(g, n % 2 ? "easy" : "normal")); n++; }
+  while (!g.over && n < 60) { g = Othello.play(g, Othello.bestMove(g, n % 2 ? "easy" : "normal")); n++; }
   const c = Othello.count(g.board);
-  assert.ok(c.black + c.white <= 64 && n <= 60);
+  assert.equal(c.black + c.white, 4 + n);
 });
 
 test("장기: 시작 배치와 말 움직임(마·상 멱, 포 뛰어넘기, 궁성 대각선)", () => {
@@ -133,8 +134,9 @@ test("증강: 함정은 상대 말을 없애고, 진급·증원이 판을 바꾼
   s = Chess.makeMove(s, Chess.legalMoves(s).find((m) => m.from === 52 && m.to === 36)); // e2-e4
   assert.equal(s.board[36], null);
   assert.equal(s.field[36], undefined);
-  const j = Janggi.applyAugment(Janggi.initial(), "promote", 6 * 9 + 0); // 졸 → 마
-  assert.equal(j.board[6 * 9 + 0], "cH");
+  const j = Janggi.applyAugment(Janggi.initial(), "promote", 6 * 9 + 0); // 졸 강화: 앞 대각선
+  assert.equal(j.board[6 * 9 + 0], "cP");
+  assert.ok(Janggi.legalMoves(j).some((m) => m.from === 54 && m.to === 46), "강화된 졸은 앞 대각선으로");
   const before = Janggi.initial().board.filter(Boolean).length;
   assert.equal(Janggi.applyAugment(Janggi.initial(), "summon", null).board.filter(Boolean).length, before + 1);
   assert.equal(Aug.offer(Janggi.initial(), Janggi.RULES).length, 3);
@@ -153,26 +155,58 @@ test("증강: 컴퓨터끼리 증강을 쓰며 끝까지 둘 수 있다", () => 
   }
 });
 
-test("증강 마법: 파이어볼·메테오·썬더볼트·라이트닝", () => {
-  const s = Chess.initial();
-  // 백 차례에 흑 나이트(b8=1)를 파이어볼로
-  const f = Chess.applyAugment(s, "fireball", 1);
-  assert.equal(f.board[1], null);
-  assert.deepEqual(f.lastAug.removed, [{ sq: 1, piece: "bN" }]);
-  assert.ok(!Chess.augmentTargets(s, "fireball").includes(3), "퀸은 파이어볼 대상이 아님");
-  assert.ok(!Chess.augmentTargets(s, "fireball").includes(4), "킹은 대상이 아님");
-  // 메테오: d7(11) 둘레 3×3 → 흑 말 c8 d8 e8(킹 제외) c7 d7 e7 = 5개
-  const m = Chess.applyAugment(s, "meteor", 11);
-  assert.equal(m.lastAug.removed.length, 5);
-  assert.equal(m.board[4], "bK");
-  // 썬더볼트: 붙은 폰으로 번져 최대 3개
-  const t = Chess.applyAugment(s, "thunder", 11);
-  assert.equal(t.lastAug.removed.length, 3);
-  assert.ok(t.lastAug.removed.every((r) => r.piece === "bP"));
-  // 라이트닝: 무작위 상대 말 하나(왕 제외)
-  const l = Chess.applyAugment(s, "lightning", null, () => 0);
-  assert.equal(l.lastAug.removed.length, 1);
-  assert.equal(l.lastAug.removed[0].piece[0], "b");
+test("증강 마법: 파이어볼은 폰만, 밀치기는 한 칸 뒤로", () => {
+  const s = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -");
+  const f = Chess.applyAugment(s, "fireball", 11); // d7 폰
+  assert.deepEqual(f.lastAug.removed, [{ sq: 11, piece: "bP" }]);
+  assert.ok(!Chess.augmentTargets(s, "fireball").includes(1), "나이트는 파이어볼 대상이 아님");
+  // 밀치기: 흑 폰 e5(28) → e6(20)
+  const g = Chess.fromFEN("4k3/8/8/4p3/8/8/8/4K3 w - -");
+  const p = Chess.applyAugment(g, "push", 28);
+  assert.equal(p.board[20], "bP");
+  assert.equal(p.board[28], null);
+  for (const id of ["meteor", "thunder", "lightning"]) assert.ok(!Aug.IDS.includes(id), id + " 카드는 빠짐");
+});
+
+test("증강 강화: 폰·나이트·비숍·룩마다 다른 능력", () => {
+  const ups = Object.values(Chess.RULES.upgrade);
+  assert.equal(new Set(ups).size, 4);
+  const moves = (fen, sq) => {
+    const s = Chess.applyAugment(Chess.fromFEN(fen), "promote", sq);
+    return Chess.legalMoves(s).filter((m) => m.from === sq).map((m) => Chess.sqName(m.to)).sort();
+  };
+  // 비숍 d4: 원래 대각선 + 상하좌우 한 칸
+  assert.ok(["d5", "d3", "c4", "e4"].every((x) => moves("4k3/8/8/8/3B4/8/8/4K3 w - -", 35).includes(x)));
+  // 룩 d4: 대각선 한 칸
+  assert.ok(["c5", "e5", "c3", "e3"].every((x) => moves("4k3/8/8/8/3R4/8/8/4K3 w - -", 35).includes(x)));
+  // 나이트 d4: 두 칸 직선 뛰기
+  assert.ok(["d6", "d2", "b4", "f4"].every((x) => moves("4k3/8/8/8/3N4/8/8/4K3 w - -", 35).includes(x)));
+  // 폰 d4: 옆 한 칸 + 앞 잡기
+  const pm = moves("4k3/8/8/3p4/3P4/8/8/4K3 w - -", 35);
+  assert.deepEqual(pm, ["c4", "d5", "e4"]);
+  assert.equal(Chess.augmentTargets(Chess.fromFEN("4k3/8/8/8/3Q4/8/8/4K3 w - -"), "promote").length, 0, "퀸·킹은 강화 불가");
+  assert.match(Chess.augmentDesc("promote"), /나이트/);
+});
+
+test("증강: 증강으로 상대 왕을 바로 노리게 할 수 없고, 왕이 잡히면 끝난다", () => {
+  // 백 룩 a1, 흑 킹 h8: 룩에 망루(대각선 한 칸)를 줘도 킹을 노리지 않지만, 흑 킹 b2 옆이면 안 된다
+  const g = Chess.fromFEN("8/8/8/8/8/8/1k6/R3K3 w - -");
+  assert.ok(!Chess.augmentTargets(g, "promote").includes(56), "강화하면 바로 킹을 노리게 됨");
+  assert.ok(!Chess.augmentTargets(g, "step").includes(56));
+  // 킹이 없는 쪽 차례면 진다
+  const taken = Chess.fromFEN("8/8/8/8/8/8/8/R3K3 b - -");
+  const st = Chess.status(taken);
+  assert.ok(st.over && st.result === "kingTaken" && st.winner === "w");
+  assert.equal(Chess.legalMoves(taken).length, 0);
+  // 킹을 잡는 수가 있으면 컴퓨터는 잡는다
+  const eat = Object.assign(Chess.fromFEN("8/8/8/8/8/8/1k6/R3K3 b - -"), { turn: "w", aug: { 56: [{ id: "upRook" }] } });
+  const m = Chess.bestMove(eat, "easy", () => 0);
+  assert.equal(m.to, 49);
+  // 장기도 궁이 없으면 끝
+  const j = Janggi.initial();
+  const jb = j.board.slice(); jb[jb.indexOf("hK")] = null;
+  const js = Janggi.status(Object.assign({}, j, { board: jb, turn: "h" }));
+  assert.ok(js.over && js.result === "kingTaken" && js.winner === "c");
 });
 
 test("증강 마법: 빙결된 말은 움직이지도 체크하지도 못하고, 힐로 풀린다", () => {
@@ -181,7 +215,8 @@ test("증강 마법: 빙결된 말은 움직이지도 체크하지도 못하고,
   assert.ok(Chess.inCheck(g));
   const iced = Chess.applyAugment(g, "iceArrow", 0);
   assert.ok(!Chess.inCheck(iced), "얼어 있는 룩은 공격하지 못함");
-  const blackTurn = Chess.makeMove(iced, Chess.legalMoves(iced)[0]);
+  const blackTurn = Chess.makeMove(iced, Chess.legalMoves(iced).find((m) => m.to === 57)); // 킹 b1로 피함
+  assert.ok(!Chess.augmentTargets(Chess.makeMove(iced, Chess.legalMoves(iced).find((m) => m.to === 48)), "heal").includes(0), "풀자마자 킹을 노리면 힐 불가");
   assert.ok(!Chess.legalMoves(blackTurn).some((m) => m.from === 0), "흑 차례에도 얼어 있어 못 움직임");
   const healed = Chess.applyAugment(blackTurn, "heal", 0);
   assert.ok(Chess.legalMoves(healed).some((m) => m.from === 0), "힐로 풀림");
@@ -193,12 +228,12 @@ test("증강: 가시는 잡은 말도 쓰러뜨리고, 소생은 잡힌 가장 �
   s = Object.assign(Chess.applyAugment(s, "thorns", 27), { turn: "w" });
   s = Chess.makeMove(s, Chess.legalMoves(s).find((m) => m.from === 36 && m.to === 27));
   assert.equal(s.board[27], null);
-  // 퀸을 잃은 백이 소생하면 퀸이 1·2랭크 빈칸에
-  const lost = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq -");
+  // 퀸과 나이트를 잃은 백이 소생하면 퀸이 아니라 나이트가 1·2랭크 빈칸에
+  const lost = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/R1B1KBNR w KQkq -");
   const at = Chess.augmentTargets(lost, "revive");
   assert.ok(at.length > 0 && at.every((sq) => sq >> 3 >= 6));
   const r = Chess.applyAugment(lost, "revive", 59);
-  assert.equal(r.board[59], "wQ");
+  assert.equal(r.board[59], "wN");
   assert.equal(Chess.augmentTargets(Chess.initial(), "revive").length, 0, "잃은 말이 없으면 소생 불가");
 });
 

@@ -1,48 +1,49 @@
 /*
  * 오셀로 — 순수 로직(node로 테스트).
- * 판은 64칸 배열, 1 = 흑, -1 = 백, 0 = 빈칸. 흑이 먼저 둔다.
+ * 판은 24×24(576칸) 배열, 1 = 흑, -1 = 백, 0 = 빈칸. 흑이 먼저 둔다.
  * 컴퓨터는 칸 가중치 + 둘 곳 수 + 돌 수(막판)로 평가하는 알파-베타 탐색.
  */
 (function (root) {
   "use strict";
 
   const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-  // 모서리는 크게, 모서리 옆(X·C 칸)은 깎는다
-  const WEIGHT = [
-    120, -20, 20, 5, 5, 20, -20, 120,
-    -20, -40, -5, -5, -5, -5, -40, -20,
-    20, -5, 15, 3, 3, 15, -5, 20,
-    5, -5, 3, 3, 3, 3, -5, 5,
-    5, -5, 3, 3, 3, 3, -5, 5,
-    20, -5, 15, 3, 3, 15, -5, 20,
-    -20, -40, -5, -5, -5, -5, -40, -20,
-    120, -20, 20, 5, 5, 20, -20, 120,
-  ];
+  const N = 24, CELLS = N * N;
+  // 칸 가중치: 모서리는 크게, 모서리 옆(X·C 칸)은 깎고, 가장자리는 조금 더한다
+  const WEIGHT = Array.from({ length: CELLS }, (_, i) => {
+    const r = (i / N) | 0, c = i % N;
+    const er = Math.min(r, N - 1 - r), ec = Math.min(c, N - 1 - c); // 가장자리까지 거리
+    if (er === 0 && ec === 0) return 120;
+    if (er <= 1 && ec <= 1) return er === 1 && ec === 1 ? -40 : -20;
+    if (er === 0 || ec === 0) return 10;
+    if (er === 1 || ec === 1) return -5;
+    return 3;
+  });
 
   function initial() {
-    const board = Array(64).fill(0);
-    board[27] = -1; board[28] = 1; board[35] = 1; board[36] = -1;
+    const board = Array(CELLS).fill(0), m = N / 2;
+    board[(m - 1) * N + m - 1] = -1; board[(m - 1) * N + m] = 1;
+    board[m * N + m - 1] = 1; board[m * N + m] = -1;
     return { board, turn: 1 };
   }
 
   /** idx에 side가 두면 뒤집히는 칸들(없으면 빈 배열). */
   function flips(board, idx, side) {
     if (board[idx]) return [];
-    const r = idx >> 3, c = idx & 7, out = [];
+    const r = (idx / N) | 0, c = idx % N, out = [];
     for (const [dr, dc] of DIRS) {
       const line = [];
       let rr = r + dr, cc = c + dc;
-      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && board[rr * 8 + cc] === -side) {
-        line.push(rr * 8 + cc); rr += dr; cc += dc;
+      while (rr >= 0 && rr < N && cc >= 0 && cc < N && board[rr * N + cc] === -side) {
+        line.push(rr * N + cc); rr += dr; cc += dc;
       }
-      if (line.length && rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && board[rr * 8 + cc] === side) out.push(...line);
+      if (line.length && rr >= 0 && rr < N && cc >= 0 && cc < N && board[rr * N + cc] === side) out.push(...line);
     }
     return out;
   }
 
   function moves(board, side) {
     const out = [];
-    for (let i = 0; i < 64; i++) if (!board[i] && flips(board, i, side).length) out.push(i);
+    for (let i = 0; i < CELLS; i++) if (!board[i] && flips(board, i, side).length) out.push(i);
     return out;
   }
 
@@ -72,13 +73,13 @@
   function evaluate(board, side) {
     const empty = board.filter((v) => !v).length;
     let pos = 0, disc = 0;
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < CELLS; i++) {
       if (!board[i]) continue;
       pos += WEIGHT[i] * board[i] * side;
       disc += board[i] * side;
     }
     const mob = moves(board, side).length - moves(board, -side).length;
-    return empty <= 12 ? disc * 10 + pos : pos + mob * 8;
+    return empty <= 16 ? disc * 10 + pos : pos + mob * 8;
   }
 
   function search(board, side, depth, alpha, beta, passed) {
@@ -89,6 +90,7 @@
     }
     if (depth === 0) return evaluate(board, side);
     list.sort((a, b) => WEIGHT[b] - WEIGHT[a]);
+    if (list.length > BEAM) list.length = BEAM; // 판이 커서 둘 곳이 많다: 좋은 칸 위주로만 읽는다
     for (const idx of list) {
       const next = board.slice();
       next[idx] = side;
@@ -100,12 +102,13 @@
     return alpha;
   }
 
-  const LEVELS = { easy: { depth: 1, noise: 60 }, normal: { depth: 3, noise: 6 }, hard: { depth: 5, noise: 0 } };
+  const BEAM = 12;
+  const LEVELS = { easy: { depth: 1, noise: 60 }, normal: { depth: 2, noise: 6 }, hard: { depth: 3, noise: 0 } }; // 판이 커서 얕게 읽는다
 
   function bestMove(s, level = "normal", rand = Math.random) {
     const { depth, noise } = LEVELS[level] || LEVELS.normal;
     const empty = s.board.filter((v) => !v).length;
-    const d = level === "hard" && empty <= 10 ? empty : depth; // 막판은 끝까지 읽는다
+    const d = level === "hard" && empty <= 8 ? empty : depth; // 막판은 끝까지 읽는다
     let best = -1, bestScore = -Infinity;
     for (const idx of moves(s.board, s.turn)) {
       const next = s.board.slice();
@@ -117,7 +120,7 @@
     return best;
   }
 
-  const api = { initial, flips, moves, play, count, evaluate, bestMove };
+  const api = { N, initial, flips, moves, play, count, evaluate, bestMove };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OthelloCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

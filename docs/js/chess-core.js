@@ -7,16 +7,18 @@
 (function (root) {
   "use strict";
   const A = root.AugmentCore || (typeof require !== "undefined" ? require("./augment-core.js") : null);
-  const GEO = { W: 8, H: 8 };
-  /** 증강 규칙: 진급 순서, 증원 폰이 나오는 줄(백은 3·2랭크, 흑은 6·7랭크). */
+  const GEO = { W: 8, H: 8, up: { w: -1, b: 1 } };
+  /** 증강 규칙: 말마다 다른 강화, 증원 폰이 나오는 줄(백은 3·2랭크, 흑은 6·7랭크). */
   const RULES = {
     geo: GEO, king: "K", pawn: "P",
-    upgrade: { P: "N", N: "R", B: "R", R: "Q" },
+    upgrade: { P: "upPawn", N: "upKnight", B: "upBishop", R: "upRook" },
     minor: "PNB",
+    names: { K: "킹", Q: "퀸", R: "룩", B: "비숍", N: "나이트", P: "폰" },
     start: { P: 8, N: 2, B: 2, R: 2, Q: 1 },
     worth: { P: 1, N: 3, B: 3, R: 5, Q: 9 },
     summonRows: (side) => (side === "w" ? [5, 6] : [1, 2]),
     reviveRows: (side) => (side === "w" ? [7, 6] : [0, 1]),
+    kingHit: (s) => { const k = kingSq(s.board, other(s.turn)); return k >= 0 && attacked(s, k, s.turn); },
     enemyTargets: (s) => pseudoMoves(Object.assign({}, s, { turn: other(s.turn), ep: -1 })).map((m) => m.to),
   };
 
@@ -78,7 +80,7 @@
   }
 
   const kingSq = (b, color) => b.indexOf(color + "K");
-  const inCheck = (s, color = s.turn) => attacked(s, kingSq(s.board, color), other(color));
+  const inCheck = (s, color = s.turn) => { const k = kingSq(s.board, color); return k >= 0 && attacked(s, k, other(color)); };
 
   /** 자기 킹이 잡히는지는 따지지 않은 수 목록. */
   function pseudoMoves(s) {
@@ -176,6 +178,7 @@
   }
 
   function legalMoves(s) {
+    if (kingSq(s.board, s.turn) < 0) return []; // 킹을 잡혔으면 끝
     return pseudoMoves(s).filter((m) => {
       const next = makeMove(s, m);
       return !attacked(next, kingSq(next.board, s.turn), next.turn);
@@ -189,6 +192,8 @@
 
   /** { over, result: "checkmate"|"stalemate"|"draw50"|"material"|null, winner, check } */
   function status(s) {
+    // 증강(빙결이 풀리는 등)으로 킹이 잡히는 일이 생기면 그대로 끝난다
+    if (kingSq(s.board, s.turn) < 0) return { over: true, result: "kingTaken", winner: other(s.turn), check: false };
     const moves = legalMoves(s), check = inCheck(s);
     if (!moves.length) return { over: true, result: check ? "checkmate" : "stalemate", winner: check ? other(s.turn) : null, check };
     if (s.half >= 100) return { over: true, result: "draw50", winner: null, check };
@@ -217,10 +222,11 @@
     return score + A.value(s, s.turn);
   }
 
-  const order = (m) => (m.capture ? VALUE[m.capture[1]] * 10 - VALUE[m.piece[1]] : 0) + (m.promo ? VALUE[m.promo] : 0);
+  const order = (m) => (m.capture ? (m.capture[1] === "K" ? 1e6 : VALUE[m.capture[1]] * 10) - VALUE[m.piece[1]] : 0) + (m.promo ? VALUE[m.promo] : 0);
   const sorted = (moves) => moves.sort((a, b) => order(b) - order(a));
 
   function quiesce(s, alpha, beta, depth) {
+    if (kingSq(s.board, s.turn) < 0) return -MATE;
     const stand = evaluate(s);
     if (stand >= beta) return beta;
     if (alpha < stand) alpha = stand;
@@ -234,6 +240,7 @@
   }
 
   function search(s, depth, alpha, beta, ply) {
+    if (kingSq(s.board, s.turn) < 0) return -MATE + ply;
     const moves = legalMoves(s);
     if (!moves.length) return inCheck(s) ? -MATE + ply : 0;
     if (s.half >= 100) return 0;
@@ -265,13 +272,14 @@
   const offerAugments = (s, rand) => A.offer(s, RULES, rand);
   const applyAugment = (s, id, sq, rand) => A.apply(s, id, sq, RULES, rand);
   const augmentTargets = (s, id) => A.targets(s, id, RULES);
+  const augmentDesc = (id) => A.describe(id, RULES);
   /** 컴퓨터의 증강 선택: 평가 + 둘 수 있는 수의 개수. */
   const aiAugment = (s, offers, rand = Math.random) => A.aiPick(s, offers, RULES, (n) => {
     const moves = legalMoves(n).length;
     return moves ? evaluate(n) + moves * 4 : -MATE; // 내 증강으로 내가 막히는 수는 피한다
   }, rand);
 
-  const api = { RULES, offerAugments, applyAugment, augmentTargets, aiAugment, initial, fromFEN, legalMoves, makeMove, status, inCheck, attacked, bestMove, evaluate, sqName, other };
+  const api = { RULES, augmentDesc, offerAugments, applyAugment, augmentTargets, aiAugment, initial, fromFEN, legalMoves, makeMove, status, inCheck, attacked, bestMove, evaluate, sqName, other };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ChessCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

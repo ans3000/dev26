@@ -24,7 +24,7 @@
     return el("span", { class: `aug-field ${f.id} ${f.side === mine ? "mine" : "theirs"}`, title: `${f.side === mine ? "내" : "상대"} ${def.name}${left}` }, def.icon);
   }
 
-  /** 카드 패널. ui = { offers, phase: "pick"|"target"|"move"|"wait", chosen, onPick(id), onSkip(), onCancel() } */
+  /** 카드 패널. ui = { offers, phase: "pick"|"target"|"move"|"wait", chosen, desc(id)?, onPick(id), onSkip(), onCancel() } */
   function renderPanel(box, ui) {
     box.replaceChildren();
     if (ui.phase === "wait") { box.append(el("p", { class: "muted" }, "상대 차례에는 증강을 고를 수 없습니다.")); return; }
@@ -32,7 +32,7 @@
     if (ui.phase === "move") { box.append(el("p", { class: "muted" }, ui.done ? `이번 턴 증강: ${ui.done}. 이제 말을 움직이세요.` : "이번 턴 증강을 건너뛰었습니다. 말을 움직이세요.")); return; }
     if (ui.phase === "target") {
       const def = A.LIST[ui.chosen];
-      const what = { field: "효과를 깔 칸을", enemy: "마법을 맞힐 상대 말을", area: "마법을 떨어뜨릴 가운데 칸을(둘레 3×3)", revive: "되살릴 빈칸을", instant: "내 말을" }[def.type] || "능력을 줄 내 말을";
+      const what = { field: "효과를 깔 칸을", enemy: "마법을 맞힐 상대 말을", area: "마법을 떨어뜨릴 가운데 칸을(둘레 3×3)", revive: "되살릴 빈칸을", instant: ui.chosen === "promote" ? "강화할 내 말을" : "내 말을" }[def.type] || "능력을 줄 내 말을";
       box.append(el("p", { class: "aug-guide" }, `${def.icon} ${def.name}: 판에서 ${what} 누르세요.`),
         el("button", { class: "btn small", type: "button", onclick: ui.onCancel }, "다른 카드 고르기"));
       return;
@@ -42,11 +42,11 @@
       return el("button", { class: `aug-card ${d.type} ${d.rarity}`, type: "button", onclick: () => ui.onPick(id) },
         el("span", { class: "aug-icon" }, d.icon), el("b", {}, d.name),
         el("small", {}, `${A.RARITY[d.rarity].name} · ${KIND[d.type]}`),
-        el("span", { class: "aug-desc" }, d.desc));
+        el("span", { class: "aug-desc" }, ui.desc ? ui.desc(id) : d.desc));
     })), el("button", { class: "btn small", type: "button", onclick: ui.onSkip }, "이번 턴은 건너뛰기"));
   }
 
-  const KIND = { ability: "말 능력", instant: "말 강화", global: "즉시", field: "칸 효과", enemy: "공격 마법", area: "범위 마법", revive: "부활" };
+  const KIND = { ability: "말 능력", instant: "말 강화", global: "즉시", field: "칸 효과", enemy: "방해 마법", area: "범위 마법", revive: "부활" };
 
   /** 기보에 남길 문장. nameOf(sq, piece?)는 칸·말 이름. */
   function logText(who, last, nameOf) {
@@ -54,7 +54,9 @@
     let text = `${who}: ${d.icon} ${d.name}`;
     if (last.removed && last.removed.length) text += ` → ${last.removed.map((r) => nameOf(r.sq, r.piece)).join(", ")} 쓰러짐`;
     else if (last.frozen && last.frozen.length) text += ` → ${last.frozen.length}개 얼림`;
-    else if (last.id === "meteor" || last.id === "blizzard") text += " → 빗나감";
+    else if (last.id === "blizzard") text += " → 빗나감";
+    else if (last.up) text += ` → ${nameOf(last.sq)} ${A.LIST[last.up].icon}${A.LIST[last.up].name}`;
+    else if (last.to !== undefined) text += ` → ${nameOf(last.to)} 밀려남`;
     else if (last.piece) text += ` → ${nameOf(last.sq, last.piece)} 부활`;
     else if (last.sq !== null && last.sq !== undefined) text += ` → ${nameOf(last.sq)}`;
     return text;

@@ -1,6 +1,9 @@
 /* 게임(증강 체스·증강 장기·오셀로·블랙잭) 공용 */
 /* 한 화면: 위 줄(제목·상태·버튼·⚙) + 큰 판 + 옆 패널. 설정·규칙은 ⚙ 창 안에 */
-.game-page main { max-width: 1400px; padding-top: .7rem; padding-bottom: .7rem; }
+/* 게임 화면은 HD(1280×720, 16:9) 틀. 창이 작으면 비율을 지킨 채 줄어든다 */
+.game-page { --hd-w: min(1280px, calc(100vw - 2rem), calc((100vh - 90px) * 16 / 9)); --hd-h: calc(var(--hd-w) * 9 / 16); }
+.game-page main { box-sizing: border-box; width: var(--hd-w); max-width: none; height: var(--hd-h); margin: .8rem auto; padding: .7rem 1rem; overflow: hidden; display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
 .game-top { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin-bottom: .6rem; }
 .game-top h1 { font-size: 1.2rem; margin: 0; white-space: nowrap; }
 .game-status { font-weight: 700; font-size: 1rem; margin: 0; min-height: 1.5em; flex: 1; min-width: 12rem; }
@@ -9,13 +12,16 @@
 .icon-btn { width: 38px; height: 38px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-size: 1.15rem; line-height: 1; padding: 0; }
 .icon-btn:hover { border-color: var(--accent); }
 /* 판은 화면 높이에 맞춰 최대한 크게(머리줄·위 줄 높이만큼 뺀다) */
-.game-layout { --avail: calc(100vh - 150px); display: flex; gap: 1rem; justify-content: center; align-items: flex-start; }
+.game-layout { --avail: calc(var(--hd-h) - 4.4rem); flex: 1; min-height: 0; display: flex; gap: 1rem; justify-content: center; align-items: flex-start; }
 .game-board { flex: 0 1 auto; min-width: 0; }
 .game-board.square { width: min(100%, var(--avail)); }
 .game-board.tall { width: min(100%, calc(var(--avail) * .9)); }
-.game-board.wide { width: min(100%, 980px); }
+.game-board.wide { width: min(100%, 940px); max-height: var(--avail); overflow: auto; }
 .game-side { flex: 0 0 290px; margin: 0; padding: .8rem; max-height: var(--avail); overflow: auto; display: flex; flex-direction: column; gap: .5rem; }
 @media (max-width: 900px) {
+  /* 좁은 화면(휴대폰)은 HD 틀 없이 세로로 쌓는다 */
+  .game-page main { width: auto; height: auto; margin: 0 auto; overflow: visible; border: 0; background: none; padding: .7rem; }
+  .game-layout { --avail: calc(100vh - 150px); }
   .game-layout { flex-direction: column; align-items: stretch; }
   .game-board.square, .game-board.tall, .game-board.wide { width: 100%; }
   .game-side { flex-basis: auto; max-height: none; }
@@ -44,7 +50,7 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 
 /* ---------- 체스 ---------- */
 .chess-board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: 100%; border: 3px solid #5b4632; border-radius: 6px; overflow: hidden; user-select: none; }
-.chess-board button { border: 0; padding: 0; margin: 0; position: relative; aspect-ratio: 1; cursor: pointer; font-size: clamp(1.4rem, min(7vw, calc((100vh - 150px) / 11)), 4.2rem); line-height: 1; display: grid; place-items: center; }
+.chess-board button { border: 0; padding: 0; margin: 0; position: relative; aspect-ratio: 1; cursor: pointer; font-size: clamp(1.4rem, min(7vw, calc(var(--avail, 80vh) / 11)), 4.2rem); line-height: 1; display: grid; place-items: center; }
 .chess-board .light { background: #eedab4; } .chess-board .dark { background: #b58863; }
 .chess-board .last { box-shadow: inset 0 0 0 100px rgba(242, 183, 5, .35); }
 .chess-board .sel { box-shadow: inset 0 0 0 100px rgba(31, 155, 209, .45); }
@@ -58,15 +64,15 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .captured { font-size: 1.4rem; min-height: 1.8rem; letter-spacing: -.1em; }
 
 /* ---------- 오셀로 ---------- */
-.othello-board { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; aspect-ratio: 1; width: 100%; padding: 6px; background: #1d5d3a; border-radius: 8px; }
-.othello-board button { border: 0; background: #2e8b57; border-radius: 3px; position: relative; cursor: default; padding: 0; }
+.othello-board { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; aspect-ratio: 1; width: 100%; padding: 4px; box-sizing: border-box; background: #1d5d3a; border-radius: 8px; }
+.othello-board button { border: 0; background: #2e8b57; border-radius: 1px; position: relative; cursor: default; padding: 0; min-width: 0; aspect-ratio: 1; }
 .othello-board button.can { cursor: pointer; }
 .othello-board button.can::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; background: rgba(0, 0, 0, .28); }
 .othello-board button.can:hover::after { inset: 12%; background: rgba(0, 0, 0, .35); }
 .othello-board .disc { position: absolute; inset: 9%; border-radius: 50%; transition: background .25s; }
 .othello-board .disc.b { background: radial-gradient(circle at 35% 30%, #555, #0b0b0b 70%); }
 .othello-board .disc.w { background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); }
-.othello-board .last .disc { box-shadow: 0 0 0 3px #f2b705; }
+.othello-board .last .disc { box-shadow: 0 0 0 2px #f2b705; }
 .othello-score { display: flex; gap: 1rem; font-size: 1.15rem; font-weight: 800; }
 .othello-score span::before { content: ""; display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: .3em; vertical-align: -.1em; border: 1px solid #888; }
 .othello-score .b::before { background: #111; } .othello-score .w::before { background: #fff; }
@@ -76,9 +82,9 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .janggi-board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .janggi-board svg line { stroke: #6b4a22; stroke-width: .025; }
 .janggi-board .pt { position: absolute; width: 10.4%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; display: grid; place-items: center; }
-.janggi-board .pc { width: 100%; height: 100%; display: grid; place-items: center; background: #fbf2dc; border: 2px solid currentColor; font-family: "Batang", "Noto Serif KR", serif; font-weight: 800; font-size: clamp(.9rem, min(4.5vw, calc((100vh - 150px) / 24)), 2.3rem); box-shadow: 0 2px 3px rgba(0, 0, 0, .35);
+.janggi-board .pc { width: 100%; height: 100%; display: grid; place-items: center; background: #fbf2dc; border: 2px solid currentColor; font-family: "Batang", "Noto Serif KR", serif; font-weight: 800; font-size: clamp(.9rem, min(4.5vw, calc(var(--avail, 80vh) / 24)), 2.3rem); box-shadow: 0 2px 3px rgba(0, 0, 0, .35);
   clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-.janggi-board .pc.small { width: 78%; height: 78%; font-size: clamp(.75rem, min(3.6vw, calc((100vh - 150px) / 30)), 1.8rem); }
+.janggi-board .pc.small { width: 78%; height: 78%; font-size: clamp(.75rem, min(3.6vw, calc(var(--avail, 80vh) / 30)), 1.8rem); }
 .janggi-board .pc.big { width: 112%; height: 112%; }
 .janggi-board .pc.c { color: #1d5fb0; } .janggi-board .pc.h { color: #c2312b; }
 .janggi-board .sel .pc { background: #bfe3f5; }
@@ -124,7 +130,7 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .pcard.back { background: repeating-linear-gradient(45deg, #2c4f9e 0 6px, #2a478c 6px 12px); border: 3px solid #fff; }
 
 /* ---------- 블랙잭 ---------- */
-.bj-table { background: radial-gradient(ellipse at top, #237a50, #175536); border-radius: 14px; padding: 1.4rem; color: #fff; display: grid; gap: 1.6rem; min-height: min(560px, calc(100vh - 240px)); align-content: center; }
+.bj-table { background: radial-gradient(ellipse at top, #237a50, #175536); border-radius: 14px; padding: 1.4rem; color: #fff; display: grid; gap: 1.6rem; min-height: min(560px, calc(var(--avail, 80vh) - 1rem)); align-content: center; }
 .bj-table .pcard { width: 5.2rem; height: 7.4rem; font-size: 1.3rem; } .bj-table .pcard .mid { font-size: 2.3rem; }
 .bj-label { display: flex; gap: .6rem; align-items: baseline; font-size: .9rem; margin-bottom: .35rem; opacity: .95; }
 .bj-label b { font-size: 1.15rem; }

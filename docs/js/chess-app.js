@@ -7,7 +7,7 @@
   // \uFE0E: 이모지 말고 글자 모양으로 보이게
   const GLYPH = { K: "♚\uFE0E", Q: "♛\uFE0E", R: "♜\uFE0E", B: "♝\uFE0E", N: "♞\uFE0E", P: "♟\uFE0E" };
   const PIECE_KO = { K: "킹", Q: "퀸", R: "룩", B: "비숍", N: "나이트", P: "폰" };
-  const RESULT = { checkmate: "체크메이트", stalemate: "스테일메이트 — 무승부", draw50: "50수 규칙 — 무승부", material: "기물 부족 — 무승부" };
+  const RESULT = { checkmate: "체크메이트", kingTaken: "킹을 잡음", stalemate: "스테일메이트 — 무승부", draw50: "50수 규칙 — 무승부", material: "기물 부족 — 무승부" };
 
   // phase: pick(카드 고르기) → target(대상 고르기) → move(수 두기) / wait(컴퓨터 차례)
   let state, history, log, me, level, selected = null, last = null, busy = false;
@@ -167,7 +167,7 @@
       status.textContent = `당신 차례 — ${step}` + (st.check ? " (체크!)" : "");
     }
     U.renderPanel($("#augPanel"), {
-      offers, chosen, done: doneText,
+      offers, chosen, done: doneText, desc: C.augmentDesc,
       phase: st.over || busy || state.turn !== me ? "wait" : phase === "move" && !offers.length ? "none" : phase,
       note: augNote(),
       onPick: pickCard, onSkip: () => { phase = "move"; render(); }, onCancel: () => { phase = "pick"; chosen = null; render(); },

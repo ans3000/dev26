@@ -16,16 +16,18 @@
   const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
   const MATE = 100000;
   const MOVE_LIMIT = 200;
-  const GEO = { W: 9, H: 10 };
-  /** 증강 규칙: 진급(졸→마, 사·상→마, 마→포, 포→차), 증원 졸이 나오는 줄. */
+  const GEO = { W: 9, H: 10, up: { c: -1, h: 1 } };
+  /** 증강 규칙: 말마다 다른 강화, 증원 졸이 나오는 줄. 사·궁은 밀치기로 궁성 밖에 밀리지 않는다. */
   const RULES = {
     geo: GEO, king: "K", pawn: "P",
-    upgrade: { P: "H", A: "H", E: "H", H: "C", C: "R" },
-    minor: "PAEH",
+    upgrade: { P: "upSoldier", H: "upKnight", E: "upElephant", C: "upCannon" },
+    minor: "PAEH", fixed: "KA",
+    names: NAME,
     start: { P: 5, A: 2, E: 2, H: 2, C: 2, R: 2 },
     worth: POINT,
     summonRows: (side) => (side === "c" ? [5, 6] : [3, 4]),
     reviveRows: (side) => (side === "c" ? [9, 8, 7] : [0, 1, 2]),
+    kingHit: (s) => { const k = kingSq(s.board, other(s.turn)); return k >= 0 && attacked(s, k, s.turn); },
     enemyTargets: (s) => pseudoMoves(s, s.turn === "c" ? "h" : "c").map((m) => m.to),
   };
 
@@ -119,7 +121,7 @@
   }
 
   const kingSq = (board, side) => board.indexOf(side + "K");
-  const inCheck = (s, side = s.turn) => attacked(s, kingSq(s.board, side), other(side));
+  const inCheck = (s, side = s.turn) => { const k = kingSq(s.board, side); return k >= 0 && attacked(s, k, other(side)); };
 
   function makeMove(s, m) {
     const board = s.board.slice();
@@ -134,6 +136,7 @@
 
   /** 자기 궁이 잡히지 않는 수. 둘 곳은 없는데 장군도 아니면 한수쉼({pass:true})만 남는다. */
   function legalMoves(s) {
+    if (kingSq(s.board, s.turn) < 0) return []; // 궁을 잡혔으면 끝
     const list = pseudoMoves(s, s.turn).filter((m) => {
       const next = makeMove(s, m);
       return !attacked(next, kingSq(next.board, s.turn), next.turn);
@@ -150,6 +153,8 @@
   }
 
   function status(s) {
+    // 증강(빙결이 풀리는 등)으로 궁이 잡히는 일이 생기면 그대로 끝난다
+    if (kingSq(s.board, s.turn) < 0) return { over: true, result: "kingTaken", winner: other(s.turn), check: false };
     const moves = legalMoves(s), check = inCheck(s);
     if (!moves.length) return { over: true, result: "checkmate", winner: other(s.turn), check };
     if (s.ply >= MOVE_LIMIT) {
@@ -175,7 +180,7 @@
     return v;
   }
 
-  const order = (m) => (m.capture ? POINT[m.capture[1]] * 10 - POINT[m.piece[1]] : 0);
+  const order = (m) => (m.capture ? (m.capture[1] === "K" ? 1e6 : POINT[m.capture[1]] * 10) - POINT[m.piece[1]] : 0);
 
   function search(s, depth, alpha, beta, ply) {
     if (s.board.indexOf(s.turn + "K") < 0) return -MATE + ply;
@@ -208,13 +213,14 @@
   const offerAugments = (s, rand) => A.offer(s, RULES, rand);
   const applyAugment = (s, id, sq, rand) => A.apply(s, id, sq, RULES, rand);
   const augmentTargets = (s, id) => A.targets(s, id, RULES);
+  const augmentDesc = (id) => A.describe(id, RULES);
   const aiAugment = (s, offers, rand = Math.random) =>
     A.aiPick(s, offers, RULES, (n) => {
       const moves = legalMoves(n);
       return moves.length && !moves[0].pass ? evaluate(n, n.turn) + moves.length * 3 : -MATE;
     }, rand);
 
-  const api = { RULES, offerAugments, applyAugment, augmentTargets, aiAugment, W, H, NAME, POINT, initial, pseudoMoves, legalMoves, makeMove, status, inCheck, score, bestMove, palace, other };
+  const api = { RULES, augmentDesc, offerAugments, applyAugment, augmentTargets, aiAugment, W, H, NAME, POINT, initial, pseudoMoves, legalMoves, makeMove, status, inCheck, score, bestMove, palace, other };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JanggiCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

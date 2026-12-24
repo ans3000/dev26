@@ -174,7 +174,7 @@
     const status = $("#status");
     status.className = "game-status";
     if (st.over) {
-      const why = st.result === "points" ? `점수 판정 (초 ${st.points.c} : 한 ${st.points.h})` : "외통";
+      const why = st.result === "points" ? `점수 판정 (초 ${st.points.c} : 한 ${st.points.h})` : st.result === "kingTaken" ? "궁을 잡음" : "외통";
       status.textContent = `${why} — ${st.winner === ME ? "승리!" : "패배"}`;
       status.classList.add(st.winner === ME ? "win" : "lose");
     } else if (busy || state.turn !== ME) {
@@ -184,7 +184,7 @@
       status.textContent = `당신 차례(초) — ${step}` + (st.check ? " (장군!)" : "");
     }
     U.renderPanel($("#augPanel"), {
-      offers, chosen, done: doneText,
+      offers, chosen, done: doneText, desc: J.augmentDesc,
       phase: st.over || busy || state.turn !== ME ? "wait" : phase === "move" && !offers.length ? "none" : phase,
       note: augNote(),
       onPick: pickCard, onSkip: () => { phase = "move"; render(); }, onCancel: () => { phase = "pick"; chosen = null; render(); },
