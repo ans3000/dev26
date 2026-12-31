@@ -40,58 +40,43 @@ test("필터: 같은 항목은 OR, 다른 항목은 AND", () => {
   assert.ok(result.every((op) => op.server === "global"), "기본은 중국 선행 제외");
 });
 
-test("미션 후보가 수백 가지 이상 만들어진다", () => {
-  const pool = Ark.buildMissionPool(OPS.filter((o) => o.server === "global"));
-  assert.ok(pool.length >= 300, `미션 ${pool.length}개`);
-  assert.equal(new Set(pool.map((m) => m.key)).size, pool.length, "중복 미션 없음");
-});
-
-test("drawTeam은 중복 없이 인원을 채우고 모든 미션을 지킨다", () => {
+test("drawTeam은 중복 없이 인원을 채우고, 후보가 모자라면 null", () => {
   const rng = seeded(1);
-  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
-  const must = pool.find((o) => o.rarity === 6);
-  const missions = [
-    { kind: "must", id: must.id },
-    { kind: "min", field: "position", value: "메딕", count: 3 },
-    { kind: "max", field: "rarity", value: 6, count: 2 },
-    { kind: "ban", field: "position", value: "스나이퍼" },
-  ];
+  const pool = Ark.applyFilter(OPS, { ...Ark.emptyFilter(), position: ["메딕"] });
   for (let i = 0; i < 30; i++) {
-    const { ok, team } = Ark.drawTeam(pool, OPS, 12, missions, rng.int);
-    assert.ok(ok);
-    assert.equal(team.length, 12);
+    const team = Ark.drawTeam(pool, 12, rng.int);
     assert.equal(new Set(team.map((o) => o.id)).size, 12);
-    for (const m of missions) assert.ok(Ark.satisfies(team, m, true), Ark.describe(m, must.ko));
+    assert.ok(team.every((o) => pool.includes(o)));
+    const next = Ark.rerollSlot(team, 3, pool, rng.int);
+    assert.ok(!team.includes(next[3]) && next.every((o, k) => k === 3 || o === team[k]), "3번 칸만 바뀐다");
   }
+  assert.equal(Ark.drawTeam(pool.slice(0, 5), 6, rng.int), null);
 });
 
-test("불가능한 미션 조합이면 ok=false", () => {
+test("같은 인물의 다른 형태(아미야 3종)는 함께 나오지 않는다", () => {
+  const rng = seeded(7);
+  const amiyas = OPS.filter((o) => o.ko === "아미야");
+  assert.equal(amiyas.length, 3);
+  const others = OPS.filter((o) => o.position === "뱅가드").slice(0, 2);
+  assert.equal(Ark.drawTeam([...amiyas, others[0]], 3, rng.int), null);
+  const team = Ark.drawTeam([...amiyas, ...others], 3, rng.int);
+  assert.equal(team.filter((o) => o.ko === "아미야").length, 1);
+  const slot = team.findIndex((o) => o.ko !== "아미야");
+  assert.equal(Ark.rerollSlot(team, slot, amiyas, rng.int), null);
+  assert.equal(Ark.pickRecruit(amiyas, [], [amiyas[0]], rng.int), null);
+});
+
+test("통합전략: 후보가 남아 있으면 명단 구성과 상관없이 막히지 않는다", () => {
+  const rng = seeded(8);
   const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
-  const missions = [{ kind: "uniqueClass" }];
-  assert.equal(Ark.drawTeam(pool, OPS, 9, missions, seeded(2).int, 20).ok, false, "클래스는 8개뿐");
-});
-
-test("미션을 필터에 적용: 금지·만·특정 인물 제외", () => {
-  const values = Ark.fieldValues(OPS);
-  const op = OPS[0];
-  const next = Ark.applyMissionsToFilter(Ark.emptyFilter(), [
-    { kind: "ban", field: "position", value: "가드" },
-    { kind: "only", field: "rarity", value: 5, upTo: true },
-    { kind: "mustNot", id: op.id },
-  ], values);
-  const result = Ark.applyFilter(OPS, next);
-  assert.ok(result.length > 0);
-  assert.ok(result.every((o) => o.position !== "가드" && o.rarity <= 5 && o.id !== op.id));
-});
-
-test("randomMissions는 실제로 뽑을 수 있는 조합만 준다", () => {
-  const rng = seeded(3);
-  const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
-  const missionPool = Ark.buildMissionPool(pool);
-  for (let i = 0; i < 10; i++) {
-    const picked = Ark.randomMissions(missionPool, 4, pool, OPS, 12, rng.int);
-    assert.equal(picked.length, 4);
-    assert.ok(Ark.drawTeam(pool, OPS, 12, picked, rng.int).ok);
+  const roster = [];
+  for (let i = 0; i < 100; i++) {
+    const position = Ark.POSITIONS[i % 8];
+    const left = Ark.recruitCandidates(pool, [position], roster).length;
+    const op = Ark.pickRecruit(pool, [position], roster, rng.int);
+    assert.ok(op && op.position === position);
+    roster.push(op);
+    assert.equal(Ark.recruitCandidates(pool, [position], roster).length < left, true);
   }
 });
 
@@ -99,10 +84,10 @@ test("통합전략: 모집권 클래스 여러 개 중에서만 뽑는다", () =
   const rng = seeded(41);
   const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
   for (let i = 0; i < 50; i++) {
-    const op = Ark.pickRecruit(pool, ["메딕", "서포터"], [], [], rng.int);
+    const op = Ark.pickRecruit(pool, ["메딕", "서포터"], [], rng.int);
     assert.ok(["메딕", "서포터"].includes(op.position));
   }
-  assert.ok(Ark.pickRecruit(pool, [], [], [], rng.int), "비면 아무 클래스");
+  assert.ok(Ark.pickRecruit(pool, [], [], rng.int), "비면 아무 클래스");
 });
 
 test("통합전략: 모집권 클래스만, 이미 모집한 사람은 다시 안 나온다", () => {
@@ -110,10 +95,10 @@ test("통합전략: 모집권 클래스만, 이미 모집한 사람은 다시 �
   const pool = Ark.applyFilter(OPS, Ark.emptyFilter());
   const roster = [];
   const vanguards = pool.filter((o) => o.position === "뱅가드").length;
-  for (let i = 0; i < vanguards; i++) roster.push(Ark.pickRecruit(pool, "뱅가드", roster, [], rng.int));
+  for (let i = 0; i < vanguards; i++) roster.push(Ark.pickRecruit(pool, "뱅가드", roster, rng.int));
   assert.ok(roster.every((o) => o.position === "뱅가드"));
   assert.equal(new Set(roster.map((o) => o.id)).size, vanguards);
-  assert.equal(Ark.pickRecruit(pool, "뱅가드", roster, [], rng.int), null);
+  assert.equal(Ark.pickRecruit(pool, "뱅가드", roster, rng.int), null);
 });
 
 // ---------- 헤드헌팅 ----------

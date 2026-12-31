@@ -90,8 +90,17 @@ details.fold .fold-body { padding: .2rem .7rem .7rem; }
 .chips { display: flex; flex-wrap: wrap; gap: .3rem; }
 .chip { border: 1px solid var(--line); border-radius: 999px; padding: .2rem .65rem; font-size: .85rem; cursor: pointer; background: var(--panel); user-select: none; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.chip.off-hard { text-decoration: line-through; opacity: .55; }
 .count-badge { font-size: .8rem; color: var(--muted); font-weight: 400; }
+
+/* 명일방주 페이지 */
+.ark { max-width: 900px; }
+.ark .chip { padding: .35rem .8rem; }
+.ark details.fold { margin: .7rem 0 0; }
+.ark-action { margin-top: 1rem; }
+.filter-row { display: flex; gap: .6rem; align-items: baseline; margin-bottom: .6rem; }
+.filter-row > b { flex: 0 0 3rem; font-size: .9rem; }
+.filter-row > .chips { flex: 1; min-width: 0; }
+.ark select { max-width: 100%; }
 
 /* 오퍼레이터 카드 */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: .6rem; }
@@ -108,17 +117,8 @@ details.fold .fold-body { padding: .2rem .7rem .7rem; }
 .op-card[data-r="4"] { border-bottom: 4px solid var(--r4); } .op-card[data-r="4"] .stars { color: var(--r4); }
 .op-card[data-r="3"] { border-bottom: 4px solid var(--r3); } .op-card[data-r="3"] .stars { color: var(--r3); }
 .op-card[data-r="2"] { border-bottom: 4px solid var(--r2); } .op-card[data-r="1"] { border-bottom: 4px solid var(--r1); }
-.op-card .tag { position: absolute; top: 4px; right: 4px; background: var(--danger); color: #fff; font-size: .65rem; padding: 0 .3rem; border-radius: 4px; }
 .op-card.big { max-width: 240px; margin: 0 auto; }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
-
-/* 미션 */
-.mission-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
-.mission-list li { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; background: var(--panel-2); border-radius: 8px; border-left: 4px solid var(--accent-2); }
-.mission-list li.ban { border-left-color: var(--danger); }
-.mission-list li.need { border-left-color: var(--ok); }
-.mission-list li span { flex: 1; }
-.check-ok { color: var(--ok); font-weight: 700; } .check-bad { color: var(--danger); font-weight: 700; }
 
 /* 표 */
 table.data { border-collapse: collapse; width: 100%; font-size: .92rem; }
