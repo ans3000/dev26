@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>핀볼 | 앤스 실험실</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/games.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body class="game-page">
+    <main>
+      <div class="game-top">
+        <h1>핀볼</h1>
+        <p class="game-status" id="status" aria-live="polite"></p>
+        <div class="game-actions">
+          <button class="btn" type="button" id="pauseBtn">일시정지</button>
+          <button class="btn primary" type="button" id="newBtn">새 게임</button>
+          <button class="icon-btn" type="button" data-dialog="#settings" title="조작·규칙" aria-label="조작·규칙">⚙</button>
+        </div>
+      </div>
+      <div class="game-layout">
+        <section class="arcade pinball">
+          <canvas id="board" aria-label="핀볼 판"></canvas>
+          <div class="arcade-overlay" id="overlay">
+            <b id="overlayTitle"></b>
+            <span id="overlayText"></span>
+            <button class="btn primary big" type="button" id="overlayBtn">시작</button>
+          </div>
+        </section>
+        <aside class="game-side panel">
+          <dl class="arcade-stats">
+            <div><dt>점수</dt><dd id="score">0</dd></div>
+            <div><dt>최고</dt><dd id="best">0</dd></div>
+            <div><dt>남은 공</dt><dd id="balls">0</dd></div>
+            <div><dt>배수</dt><dd id="mult">0</dd></div>
+          </dl>
+          <div class="arcade-touch pinball">
+            <button class="btn" type="button" data-act="left">◀ 왼쪽</button>
+            <button class="btn" type="button" data-act="launch">발사</button>
+            <button class="btn" type="button" data-act="right">오른쪽 ▶</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <dialog class="settings" id="settings">
+      <div class="dlg-body">
+        <div class="dlg-head"><b>조작·규칙</b><button class="icon-btn" type="button" data-close aria-label="닫기">✕</button></div>
+        <ul class="game-rules">
+            <li>← 또는 Z 왼쪽 플리퍼 · → 또는 / 오른쪽 플리퍼 · P 일시정지</li>
+            <li>스페이스(또는 ↓)를 길게 누를수록 세게 발사합니다. 너무 약하면 공이 되돌아오니 다시 쏘면 됩니다.</li>
+            <li>범퍼 100 · 옆 표적 500 · 위쪽 등 200 · 플리퍼 위 삼각 벽 20점.</li>
+            <li>표적 6개나 위쪽 등 3개를 모두 켜면 보너스와 함께 점수 배수가 오릅니다(최대 5배). 공이 빠지면 배수는 1로 돌아갑니다.</li>
+            <li>공은 3개입니다. 발사하고 10초 안에 빠지면 한 번 돌려받습니다.</li>
+        </ul>
+        <div class="dlg-foot">
+          <button class="btn" type="button" data-close>닫기</button>
+        </div>
+      </div>
+    </dialog>
+    <script src="js/pinball-core.js"></script>
+    <script src="js/pinball-app.js"></script>
+  </body>
+</html>

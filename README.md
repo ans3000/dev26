@@ -1,6 +1,6 @@
 # 앤스 실험실
 
-명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 산통점 · 추첨기(룰렛/가라폰/슬롯머신/핀볼) · 게임(증강 체스/증강 장기/오셀로/블랙잭, 컴퓨터 대전) · 가챠 시뮬레이터(명조/스타레일/엔드필드)을 담은 정적 사이트.
+명일방주 랜덤 편성 · 헤드헌팅 시뮬레이터 · 사주 · 타로 · 오미쿠지 · 산통점 · 추첨기(룰렛/가라폰/슬롯머신/핀볼) · 게임(증강 체스/증강 장기/핀볼/테트리스) · 가챠 시뮬레이터(명조/스타레일/엔드필드)을 담은 정적 사이트.
 외부 라이브러리·폰트 없이 동작하고, `docs/index.html`을 그냥 열어도(file://) 돌아간다.
 
 ## GitHub Pages 배포
@@ -13,7 +13,7 @@
 docs/
   index.html ark.html gacha.html saju.html group.html(단체 궁합) tarot.html omikuji.html santong.html draw.html
   csv.html  ← CSV 편집기(값만 편집, 수식 없음) js/csv-core.js(읽기·쓰기) csv-app.js(화면)
-  chess.html janggi.html othello.html blackjack.html  ← 게임(컴퓨터 대전), 로직은 js/*-core.js, 공용 스타일 css/games.css
+  chess.html janggi.html pinball.html tetris.html  ← 게임, 로직은 js/*-core.js, 체스·장기 컴퓨터(난이도 1~10)는 js/board-ai.js, 공용 스타일 css/games.css
   gachasim.html  ← 가챠 시뮬레이터(명조·스타레일·엔드필드, 캐릭터/장비 배너) js/gachasim-core.js(확률·천장) gachasim-app.js(화면)
              augment-core.js / augment-ui.js: 증강(말 능력·칸 효과) 규칙과 화면, 체스·장기 공용
   css/       style.css(공통) + 페이지별
@@ -40,5 +40,5 @@ python tools/build_data.py <arknights_operators 폴더> <saju-data 폴더> <taro
   풀은 글로벌 3~6★에서 콜라보·한정을 뺀 목록이라, 배포·상점 전용 오퍼레이터가 섞일 수 있다.
 - 궁합 점수를 바꾸려면 tools/data/gunghap-data.json의 숫자·문구를 고치고 build_data.py를 다시 돌린다.
 - 사주: 파이썬 참조 구현(saju_calc.py, analysis.py)과 400개 시각에서 결과가 같은지 테스트한다.
-- 핀볼 맵 추가: draw-pinball-maps.js의 MAPS에 build()를 하나 더 넣는다. tests/pinball.test.js가 '끝까지 도착하는지'를 자동으로 검사한다.
+- 추첨 핀볼 맵 추가: draw-pinball-maps.js의 MAPS에 build()를 하나 더 넣는다. tests/pinball.test.js가 '끝까지 도착하는지'를 자동으로 검사한다.
 - xlsx는 브라우저 내장 DecompressionStream으로 직접 푼다. 옛 .xls는 지원하지 않는다.

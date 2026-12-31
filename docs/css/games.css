@@ -1,4 +1,4 @@
-/* 게임(증강 체스·증강 장기·오셀로·블랙잭) 공용 */
+/* 게임(증강 체스·증강 장기·핀볼·테트리스·가챠) 공용 */
 /* 한 화면: 위 줄(제목·상태·버튼·⚙) + 큰 판 + 옆 패널. 설정·규칙은 ⚙ 창 안에 */
 /* 게임 화면은 HD(1280×720, 16:9) 틀. 창이 작으면 비율을 지킨 채 줄어든다 */
 .game-page { --hd-w: min(1280px, calc(100vw - 2rem), calc((100vh - 90px) * 16 / 9)); --hd-h: calc(var(--hd-w) * 9 / 16); }
@@ -63,20 +63,6 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .chess-board .coord.f { right: 3px; bottom: 1px; } .chess-board .coord.r { left: 3px; top: 1px; }
 .captured { font-size: 1.4rem; min-height: 1.8rem; letter-spacing: -.1em; }
 
-/* ---------- 오셀로 ---------- */
-.othello-board { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1px; aspect-ratio: 1; width: 100%; padding: 4px; box-sizing: border-box; background: #1d5d3a; border-radius: 8px; }
-.othello-board button { border: 0; background: #2e8b57; border-radius: 1px; position: relative; cursor: default; padding: 0; min-width: 0; aspect-ratio: 1; }
-.othello-board button.can { cursor: pointer; }
-.othello-board button.can::after { content: ""; position: absolute; inset: 38%; border-radius: 50%; background: rgba(0, 0, 0, .28); }
-.othello-board button.can:hover::after { inset: 12%; background: rgba(0, 0, 0, .35); }
-.othello-board .disc { position: absolute; inset: 9%; border-radius: 50%; transition: background .25s; }
-.othello-board .disc.b { background: radial-gradient(circle at 35% 30%, #555, #0b0b0b 70%); }
-.othello-board .disc.w { background: radial-gradient(circle at 35% 30%, #fff, #cfcfcf 75%); }
-.othello-board .last .disc { box-shadow: 0 0 0 2px #f2b705; }
-.othello-score { display: flex; gap: 1rem; font-size: 1.15rem; font-weight: 800; }
-.othello-score span::before { content: ""; display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: .3em; vertical-align: -.1em; border: 1px solid #888; }
-.othello-score .b::before { background: #111; } .othello-score .w::before { background: #fff; }
-
 /* ---------- 장기 ---------- */
 .janggi-board { position: relative; width: 100%; aspect-ratio: 9 / 10; background: #e6c98f; border: 3px solid #8a6533; border-radius: 6px; user-select: none; }
 .janggi-board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -122,32 +108,6 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .janggi-board .aug-badges { right: -10%; top: -10%; }
 .janggi-board .aug-target::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px dashed #9b6bd6; background: rgba(155, 107, 214, .2); }
 
-/* ---------- 카드(블랙잭) ---------- */
-.pcard { width: 4.2rem; height: 6rem; border-radius: 8px; background: #fff; color: #111; border: 1px solid #0003; box-shadow: 0 2px 5px rgba(0, 0, 0, .35); display: flex; flex-direction: column; justify-content: space-between; padding: .25rem .35rem; font-weight: 800; font-size: 1.1rem; line-height: 1; animation: pop .3s ease both; }
-.pcard .mid { align-self: center; font-size: 1.8rem; }
-.pcard .bot { align-self: flex-end; transform: rotate(180deg); }
-.pcard.red { color: #c62828; }
-.pcard.back { background: repeating-linear-gradient(45deg, #2c4f9e 0 6px, #2a478c 6px 12px); border: 3px solid #fff; }
-
-/* ---------- 블랙잭 ---------- */
-.bj-table { background: radial-gradient(ellipse at top, #237a50, #175536); border-radius: 14px; padding: 1.4rem; color: #fff; display: grid; gap: 1.6rem; min-height: min(560px, calc(var(--avail, 80vh) - 1rem)); align-content: center; }
-.bj-table .pcard { width: 5.2rem; height: 7.4rem; font-size: 1.3rem; } .bj-table .pcard .mid { font-size: 2.3rem; }
-.bj-label { display: flex; gap: .6rem; align-items: baseline; font-size: .9rem; margin-bottom: .35rem; opacity: .95; }
-.bj-label b { font-size: 1.15rem; }
-.bj-bet { margin-left: auto; font-size: .8rem; background: #0005; border-radius: 999px; padding: .05rem .55rem; }
-.bj-cards { display: flex; gap: .35rem; flex-wrap: wrap; min-height: 6rem; }
-.bj-hands { display: flex; gap: .8rem; flex-wrap: wrap; }
-.bj-hand { padding: .5rem; border-radius: 10px; border: 2px solid transparent; min-width: 10rem; }
-.bj-hand.active { border-color: var(--accent-2); background: #0002; }
-.bj-hand.win, .bj-hand.blackjack { border-color: #7ee2a8; } .bj-hand.lose { opacity: .75; } .bj-hand.push { border-color: #ddd8; }
-.bj-result { margin-top: .4rem; font-weight: 800; }
-.bj-controls { margin-top: .8rem; justify-content: center; }
-.bj-empty { display: grid; justify-items: center; gap: .3rem; text-align: center; } .bj-empty b { font-size: 3rem; color: var(--accent-2); } .bj-empty small { opacity: .8; }
-.bj-chips { font-size: 1rem; white-space: nowrap; } .bj-chips b { font-size: 1.35rem; color: var(--accent-2); }
-.chip-btn { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 4px dashed #fff; color: #fff; font-weight: 800; cursor: pointer; box-shadow: 0 2px 4px rgba(0, 0, 0, .35); }
-.chip-btn:disabled { opacity: .4; cursor: not-allowed; }
-.chip-btn.c10 { background: #3b7fb8; } .chip-btn.c50 { background: #d64545; } .chip-btn.c100 { background: #2a2a2a; } .chip-btn.c500 { background: #8e44ad; }
-
 /* 빙결·범위 미리보기 */
 .chess-board .frozen .pw, .chess-board .frozen .pb { filter: drop-shadow(0 0 4px #7fd3ff) saturate(.4); opacity: .85; }
 .chess-board .frozen { background-image: linear-gradient(rgba(150, 215, 255, .45), rgba(150, 215, 255, .45)); }
@@ -179,3 +139,32 @@ dialog.settings::backdrop { background: rgba(0, 0, 0, .45); }
 .gs-dl dt { opacity: .7; } .gs-dl dd { margin: 0; text-align: right; font-weight: 600; }
 .gs-hist { margin: 0; padding-left: 1.2rem; font-size: .82rem; max-height: 40vh; overflow: auto; }
 .gs-hist li.feat { color: #c98a00; font-weight: 600; }
+
+/* ---------- 핀볼·테트리스 ---------- */
+.level-pick { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; white-space: nowrap; }
+.arcade { --ratio: calc(420 / 720); position: relative; flex: 0 0 auto; width: min(100%, calc(var(--avail) * var(--ratio))); aspect-ratio: var(--ratio); border-radius: 10px; overflow: hidden; background: #12151c; }
+.arcade.tetris { --ratio: calc(10 / 20); }
+.arcade canvas { display: block; width: 100%; height: 100%; }
+.arcade-overlay { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: .7rem; padding: 1rem; text-align: center; color: #fff; background: rgba(10, 13, 22, .72); }
+.arcade-overlay b { font-size: 1.9rem; }
+.arcade-stats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0; }
+.arcade-stats div { padding: .5rem .7rem; border-radius: 8px; background: var(--panel-2); }
+.arcade-stats dt { font-size: .8rem; color: var(--muted); }
+.arcade-stats dd { margin: 0; font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tetris-boxes { display: flex; gap: .5rem; align-items: flex-start; }
+.tetris-boxes > div { flex: 1; display: grid; justify-items: center; gap: .3rem; padding: .5rem; border-radius: 8px; background: #12151c; color: #b9c0cd; }
+.tetris-boxes canvas { width: 100px; max-width: 100%; }
+.arcade-touch { display: none; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.arcade-touch .btn { min-height: 3.4rem; font-size: 1.05rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (pointer: coarse), (max-width: 900px) { .arcade-touch { display: grid; } }
+@media (max-width: 900px) {
+  /* 휴대폰: 시작하면 머리줄을 지나 제목 줄부터 보이고, 판과 조작 버튼이 한 화면에 들어온다 */
+  .game-page:has(.arcade) .site-header { position: static; }
+  .game-page:has(.arcade) main { min-height: 100vh; min-height: 100dvh; }
+  .game-layout:has(.arcade) { --avail: calc(100vh - 260px); --avail: calc(100dvh - 260px); }
+  .arcade { align-self: center; }
+  .game-layout:has(.arcade) .game-side { gap: .5rem; padding: .5rem; }
+  .game-layout:has(.arcade) .arcade-touch { order: -1; }
+  .game-layout:has(.arcade) .arcade-stats { grid-template-columns: repeat(4, 1fr); }
+  .arcade-stats dd { font-size: 1rem; }
+}

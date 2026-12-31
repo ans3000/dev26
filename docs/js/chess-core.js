@@ -1,12 +1,13 @@
 /*
  * 체스 — 순수 로직(node로 테스트).
  * 판은 64칸 배열(0 = a8, 63 = h1), 말은 "wP" "bK"처럼 색+종류 두 글자.
- * 캐슬링·앙파상·승진·체크메이트·스테일메이트를 다루고, 컴퓨터는 알파-베타 탐색으로 둔다.
+ * 캐슬링·앙파상·승진·체크메이트·스테일메이트를 다루고, 컴퓨터는 BoardAI(난이도 1~10)가 둔다.
  * 증강 체스: 말 능력(aug)·칸 효과(field)는 AugmentCore가 다루고, 여기서는 수 생성·공격 판정에 끼워 넣는다.
  */
 (function (root) {
   "use strict";
   const A = root.AugmentCore || (typeof require !== "undefined" ? require("./augment-core.js") : null);
+  const AI = root.BoardAI || (typeof require !== "undefined" ? require("./board-ai.js") : null);
   const GEO = { W: 8, H: 8, up: { w: -1, b: 1 } };
   /** 증강 규칙: 말마다 다른 강화, 증원 폰이 나오는 줄(백은 3·2랭크, 흑은 6·7랭크). */
   const RULES = {
@@ -27,7 +28,6 @@
   const KING = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
   const ROOK = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const BISHOP = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-  const MATE = 100000;
 
   const on = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
   const other = (color) => (color === "w" ? "b" : "w");
@@ -223,50 +223,17 @@
   }
 
   const order = (m) => (m.capture ? (m.capture[1] === "K" ? 1e6 : VALUE[m.capture[1]] * 10) - VALUE[m.piece[1]] : 0) + (m.promo ? VALUE[m.promo] : 0);
-  const sorted = (moves) => moves.sort((a, b) => order(b) - order(a));
 
-  function quiesce(s, alpha, beta, depth) {
-    if (kingSq(s.board, s.turn) < 0) return -MATE;
-    const stand = evaluate(s);
-    if (stand >= beta) return beta;
-    if (alpha < stand) alpha = stand;
-    if (depth === 0) return alpha;
-    for (const m of sorted(legalMoves(s).filter((x) => x.capture || x.promo))) {
-      const v = -quiesce(makeMove(s, m), -beta, -alpha, depth - 1);
-      if (v >= beta) return beta;
-      if (v > alpha) alpha = v;
-    }
-    return alpha;
-  }
-
-  function search(s, depth, alpha, beta, ply) {
-    if (kingSq(s.board, s.turn) < 0) return -MATE + ply;
-    const moves = legalMoves(s);
-    if (!moves.length) return inCheck(s) ? -MATE + ply : 0;
-    if (s.half >= 100) return 0;
-    if (depth === 0) return quiesce(s, alpha, beta, 2);
-    for (const m of sorted(moves)) {
-      const v = -search(makeMove(s, m), depth - 1, -beta, -alpha, ply + 1);
-      if (v >= beta) return beta;
-      if (v > alpha) alpha = v;
-    }
-    return alpha;
-  }
-
-  const LEVELS = { easy: { depth: 1, noise: 120 }, normal: { depth: 2, noise: 15 }, hard: { depth: 3, noise: 0 } };
-
-  /** 컴퓨터의 수. rand()는 0~1 난수(테스트에서 고정 가능). */
-  function bestMove(s, level = "normal", rand = Math.random) {
-    const { depth, noise } = LEVELS[level] || LEVELS.normal;
-    let best = null, bestScore = -Infinity, alpha = -MATE - 1;
-    for (const m of sorted(legalMoves(s))) {
-      // 흔들기(noise)가 없으면 앞서 찾은 최선보다 나은지만 본다(창을 좁혀 빠르게)
-      const v = -search(makeMove(s, m), depth - 1, -MATE - 1, noise ? MATE + 1 : -alpha, 1) + rand() * noise;
-      if (v > bestScore) { bestScore = v; best = m; }
-      if (!noise && v > alpha) alpha = v;
-    }
-    return best;
-  }
+  const GAME = {
+    legal: legalMoves, pseudo: pseudoMoves, make: makeMove, inCheck, evaluate, gain: order,
+    alive: (s) => kingSq(s.board, s.turn) >= 0,
+    safe: (next, side) => !attacked(next, kingSq(next.board, side), next.turn),
+    terminal: (s) => (s.half >= 100 ? 0 : null),
+    stuck: () => 0, // 스테일메이트
+  };
+  /** 컴퓨터의 수(난이도 1~10). think는 화면이 멈추지 않게 나눠 생각하는 제너레이터. */
+  const think = (s, level, rand) => AI.think(GAME, s, level, rand);
+  const bestMove = (s, level, rand) => AI.bestMove(GAME, s, level, rand);
 
   /** 증강 카드 3장. */
   const offerAugments = (s, rand) => A.offer(s, RULES, rand);
@@ -274,12 +241,12 @@
   const augmentTargets = (s, id) => A.targets(s, id, RULES);
   const augmentDesc = (id) => A.describe(id, RULES);
   /** 컴퓨터의 증강 선택: 평가 + 둘 수 있는 수의 개수. */
-  const aiAugment = (s, offers, rand = Math.random) => A.aiPick(s, offers, RULES, (n) => {
+  const aiAugment = (s, offers, level = 10, rand = Math.random) => A.aiPick(s, offers, RULES, (n) => {
     const moves = legalMoves(n).length;
-    return moves ? evaluate(n) + moves * 4 : -MATE; // 내 증강으로 내가 막히는 수는 피한다
+    return moves ? evaluate(n) + moves * 4 + rand() * AI.augmentNoise(level) : -AI.MATE; // 내 증강으로 내가 막히는 수는 피한다
   }, rand);
 
-  const api = { RULES, augmentDesc, offerAugments, applyAugment, augmentTargets, aiAugment, initial, fromFEN, legalMoves, makeMove, status, inCheck, attacked, bestMove, evaluate, sqName, other };
+  const api = { RULES, augmentDesc, offerAugments, applyAugment, augmentTargets, aiAugment, initial, fromFEN, legalMoves, makeMove, status, inCheck, attacked, think, bestMove, evaluate, sqName, other };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ChessCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

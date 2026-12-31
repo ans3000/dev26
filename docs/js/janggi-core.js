@@ -8,13 +8,13 @@
 (function (root) {
   "use strict";
   const A = root.AugmentCore || (typeof require !== "undefined" ? require("./augment-core.js") : null);
+  const AI = root.BoardAI || (typeof require !== "undefined" ? require("./board-ai.js") : null);
 
   const W = 9, H = 10;
   const POINT = { K: 0, A: 3, R: 13, C: 7, H: 5, E: 3, P: 2 };
   const NAME = { K: "궁", A: "사", R: "차", C: "포", H: "마", E: "상", P: "졸" };
   const ORTH = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const DIAG = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-  const MATE = 100000;
   const MOVE_LIMIT = 200;
   const GEO = { W: 9, H: 10, up: { c: -1, h: 1 } };
   /** 증강 규칙: 말마다 다른 강화, 증원 졸이 나오는 줄. 사·궁은 밀치기로 궁성 밖에 밀리지 않는다. */
@@ -182,45 +182,33 @@
 
   const order = (m) => (m.capture ? (m.capture[1] === "K" ? 1e6 : POINT[m.capture[1]] * 10) - POINT[m.piece[1]] : 0);
 
-  function search(s, depth, alpha, beta, ply) {
-    if (s.board.indexOf(s.turn + "K") < 0) return -MATE + ply;
-    if (depth === 0) return evaluate(s, s.turn);
-    const moves = legalMoves(s);
-    if (!moves.length) return -MATE + ply;
-    moves.sort((a, b) => order(b) - order(a));
-    for (const m of moves) {
-      const v = -search(makeMove(s, m), depth - 1, -beta, -alpha, ply + 1);
-      if (v >= beta) return beta;
-      if (v > alpha) alpha = v;
-    }
-    return alpha;
-  }
-
-  const LEVELS = { easy: { depth: 1, noise: 150 }, normal: { depth: 2, noise: 20 }, hard: { depth: 3, noise: 0 } };
-
-  function bestMove(s, level = "normal", rand = Math.random) {
-    const { depth, noise } = LEVELS[level] || LEVELS.normal;
-    const moves = legalMoves(s).sort((a, b) => order(b) - order(a));
-    let best = null, bestScore = -Infinity, alpha = -MATE - 1;
-    for (const m of moves) {
-      const v = -search(makeMove(s, m), depth - 1, -MATE - 1, noise ? MATE + 1 : -alpha, 1) + rand() * noise;
-      if (v > bestScore) { bestScore = v; best = m; }
-      if (!noise && v > alpha) alpha = v;
-    }
-    return best;
-  }
+  const GAME = {
+    legal: legalMoves, pseudo: (s) => pseudoMoves(s, s.turn), make: makeMove, inCheck,
+    evaluate: (s) => evaluate(s, s.turn), gain: order,
+    alive: (s) => kingSq(s.board, s.turn) >= 0,
+    safe: (next, side) => !attacked(next, kingSq(next.board, side), next.turn),
+    terminal(s) { // 수 제한에 닿으면 남은 말 점수로 승패가 갈린다
+      if (s.ply < MOVE_LIMIT) return null;
+      const pts = score(s.board), winner = pts.c > pts.h ? "c" : "h";
+      return winner === s.turn ? AI.MATE / 2 : -AI.MATE / 2;
+    },
+    stuck: (s) => evaluate(s, s.turn), // 한수쉼
+  };
+  /** 컴퓨터의 수(난이도 1~10). think는 화면이 멈추지 않게 나눠 생각하는 제너레이터. */
+  const think = (s, level, rand) => AI.think(GAME, s, level, rand);
+  const bestMove = (s, level, rand) => AI.bestMove(GAME, s, level, rand);
 
   const offerAugments = (s, rand) => A.offer(s, RULES, rand);
   const applyAugment = (s, id, sq, rand) => A.apply(s, id, sq, RULES, rand);
   const augmentTargets = (s, id) => A.targets(s, id, RULES);
   const augmentDesc = (id) => A.describe(id, RULES);
-  const aiAugment = (s, offers, rand = Math.random) =>
+  const aiAugment = (s, offers, level = 10, rand = Math.random) =>
     A.aiPick(s, offers, RULES, (n) => {
       const moves = legalMoves(n);
-      return moves.length && !moves[0].pass ? evaluate(n, n.turn) + moves.length * 3 : -MATE;
+      return moves.length && !moves[0].pass ? evaluate(n, n.turn) + moves.length * 3 + rand() * AI.augmentNoise(level) : -AI.MATE;
     }, rand);
 
-  const api = { RULES, augmentDesc, offerAugments, applyAugment, augmentTargets, aiAugment, W, H, NAME, POINT, initial, pseudoMoves, legalMoves, makeMove, status, inCheck, score, bestMove, palace, other };
+  const api = { RULES, augmentDesc, offerAugments, applyAugment, augmentTargets, aiAugment, W, H, NAME, POINT, initial, pseudoMoves, legalMoves, makeMove, status, inCheck, score, think, bestMove, palace, other };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.JanggiCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

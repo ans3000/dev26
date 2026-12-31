@@ -10,7 +10,7 @@
   const RESULT = { checkmate: "체크메이트", kingTaken: "킹을 잡음", stalemate: "스테일메이트 — 무승부", draw50: "50수 규칙 — 무승부", material: "기물 부족 — 무승부" };
 
   // phase: pick(카드 고르기) → target(대상 고르기) → move(수 두기) / wait(컴퓨터 차례)
-  let state, history, log, me, level, selected = null, last = null, busy = false;
+  let state, history, log, me, level, selected = null, last = null, busy = false, turnId = 0;
   let phase = "wait", offers = [], chosen = null, doneText = "";
 
   const nameIn = (s) => (sq, piece = s.board[sq]) => (piece ? `${PIECE_KO[piece[1]]}(${C.sqName(sq)})` : C.sqName(sq));
@@ -28,7 +28,7 @@
     me = $("#side").value === "random" ? (Math.random() < 0.5 ? "w" : "b") : $("#side").value;
     level = $("#level").value;
     saveOpts();
-    state = C.initial(); history = []; log = []; selected = null; last = null;
+    state = C.initial(); history = []; log = []; selected = null; last = null; busy = false;
     beginTurn();
   }
 
@@ -36,6 +36,7 @@
 
   /** 차례가 시작될 때: 내 차례면 되돌리기용으로 저장하고 증강 카드를 낸다. */
   function beginTurn() {
+    turnId++;
     selected = null; chosen = null; doneText = "";
     if (C.status(state).over) { phase = "wait"; render(); return; }
     if (state.turn === me) {
@@ -46,21 +47,26 @@
     } else {
       phase = "wait";
       render();
-      setTimeout(aiTurn, 350);
+      const id = turnId;
+      setTimeout(() => { if (id === turnId) aiTurn(); }, 350);
     }
   }
 
+  /** 컴퓨터 차례. 생각하는 동안 새 게임을 누르면(turnId가 바뀌면) 그만둔다. */
   function aiTurn() {
+    const id = turnId, alive = () => id === turnId;
     busy = true; render();
     setTimeout(() => {
+      if (!alive()) return;
       if (augOn()) {
-        const pick = C.aiAugment(state, C.offerAugments(state));
+        const pick = C.aiAugment(state, C.offerAugments(state), level);
         if (pick) { log.push(U.logText("컴", pick.state.lastAug, nameIn(pick.state))); state = pick.state; }
       }
-      const m = C.bestMove(state, level);
-      if (m) move(m);
-      busy = false;
-      beginTurn();
+      U.runThink(C.think(state, level), alive, (m) => {
+        if (m) move(m);
+        busy = false;
+        beginTurn();
+      });
     }, 30);
   }
 
@@ -105,6 +111,7 @@
 
   function undo() {
     if (busy || !history.length) return;
+    turnId++; // 예약된 컴퓨터 차례가 있으면 취소
     // 이번 턴에서 아무것도 안 했으면 이전 내 턴으로, 뭔가 했으면 이번 턴 처음으로
     if (history[history.length - 1].state === state && history.length > 1) history.pop();
     const snap = history[history.length - 1];
@@ -181,7 +188,8 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const saved = store.get("chess-opts", null);
-    if (saved) { $("#side").value = saved.side; $("#level").value = saved.level; if (saved.aug) $("#augMode").value = saved.aug === "on" ? "1" : saved.aug; }
+    U.fillLevels($("#level"), saved && saved.level);
+    if (saved) { $("#side").value = saved.side; if (saved.aug) $("#augMode").value = saved.aug === "on" ? "1" : saved.aug; }
     $("#newBtn").addEventListener("click", newGame);
     $("#undoBtn").addEventListener("click", undo);
     $("#level").addEventListener("change", () => { level = $("#level").value; saveOpts(); });

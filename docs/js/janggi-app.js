@@ -11,7 +11,7 @@
   const ME = "c";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
-  let state, history, log, level, selected = null, last = null, busy = false;
+  let state, history, log, level, selected = null, last = null, busy = false, turnId = 0;
   let phase = "wait", offers = [], chosen = null, doneText = "";
 
   const pos = (sq) => `${(((sq % W) + 0.5) / W) * 100}%`;
@@ -49,11 +49,12 @@
     saveOpts();
     const hanSetups = ["마상상마", "상마마상", "마상마상", "상마상마"];
     state = J.initial($("#setup").value, hanSetups[Math.floor(Math.random() * hanSetups.length)]);
-    history = []; log = []; selected = null; last = null;
+    history = []; log = []; selected = null; last = null; busy = false;
     beginTurn();
   }
 
   function beginTurn() {
+    turnId++;
     selected = null; chosen = null; doneText = "";
     if (J.status(state).over) { phase = "wait"; render(); return; }
     if (state.turn === ME) {
@@ -64,20 +65,26 @@
     } else {
       phase = "wait";
       render();
-      setTimeout(aiTurn, 350);
+      const id = turnId;
+      setTimeout(() => { if (id === turnId) aiTurn(); }, 350);
     }
   }
 
+  /** 컴퓨터 차례. 생각하는 동안 새 게임을 누르면(turnId가 바뀌면) 그만둔다. */
   function aiTurn() {
+    const id = turnId, alive = () => id === turnId;
     busy = true; render();
     setTimeout(() => {
+      if (!alive()) return;
       if (augOn()) {
-        const pick = J.aiAugment(state, J.offerAugments(state));
+        const pick = J.aiAugment(state, J.offerAugments(state), level);
         if (pick) { log.push(U.logText("컴", pick.state.lastAug, nameIn(pick.state))); state = pick.state; }
       }
-      move(J.bestMove(state, level));
-      busy = false;
-      beginTurn();
+      U.runThink(J.think(state, level), alive, (m) => {
+        if (m) move(m);
+        busy = false;
+        beginTurn();
+      });
     }, 30);
   }
 
@@ -128,6 +135,7 @@
 
   function undo() {
     if (busy || !history.length) return;
+    turnId++; // 예약된 컴퓨터 차례가 있으면 취소
     if (history[history.length - 1].state === state && history.length > 1) history.pop();
     const snap = history[history.length - 1];
     ({ state, last, offers } = snap);
@@ -199,7 +207,8 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     const saved = store.get("janggi-opts", null);
-    if (saved) { $("#setup").value = saved.setup; $("#level").value = saved.level; if (saved.aug) $("#augMode").value = saved.aug === "on" ? "1" : saved.aug; }
+    U.fillLevels($("#level"), saved && saved.level);
+    if (saved) { $("#setup").value = saved.setup; if (saved.aug) $("#augMode").value = saved.aug === "on" ? "1" : saved.aug; }
     $("#newBtn").addEventListener("click", newGame);
     $("#undoBtn").addEventListener("click", undo);
     $("#passBtn").addEventListener("click", pass);

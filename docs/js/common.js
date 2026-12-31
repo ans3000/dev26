@@ -96,7 +96,7 @@
     ["tarot.html", "타로"],
     ["omikuji.html", "오미쿠지"],
     ["santong.html", "산통점"],
-    ["동아리 · 크루", [
+    ["동아리", [
       ["group.html", "궁합 보기"],
       ["draw.html#team", "팀 나누기"],
     ]],
@@ -105,8 +105,8 @@
     ["게임", [
       ["chess.html", "증강 체스"],
       ["janggi.html", "증강 장기"],
-      ["othello.html", "오셀로"],
-      ["blackjack.html", "블랙잭"],
+      ["pinball.html", "핀볼"],
+      ["tetris.html", "테트리스"],
       ["gachasim.html", "가챠 시뮬레이터"],
     ]],
   ];

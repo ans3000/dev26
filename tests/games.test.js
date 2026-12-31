@@ -1,14 +1,14 @@
-// 게임(증강 체스·증강 장기·오셀로·블랙잭) 규칙·컴퓨터 테스트.
+// 게임(증강 체스·증강 장기·핀볼·테트리스) 규칙·컴퓨터 테스트.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
 const JS = path.join(__dirname, "..", "docs", "js");
-const Common = require(path.join(JS, "common.js"));
 const Chess = require(path.join(JS, "chess-core.js"));
-const Othello = require(path.join(JS, "othello-core.js"));
 const Janggi = require(path.join(JS, "janggi-core.js"));
-const Blackjack = require(path.join(JS, "blackjack-core.js"));
+const BoardAI = require(path.join(JS, "board-ai.js"));
+const Pinball = require(path.join(JS, "pinball-core.js"));
+const Tetris = require(path.join(JS, "tetris-core.js"));
 const Aug = require(path.join(JS, "augment-core.js"));
 
 const perft = (s, d) => (d ? Chess.legalMoves(s).reduce((n, m) => n + perft(Chess.makeMove(s, m), d - 1), 0) : 1);
@@ -26,20 +26,8 @@ test("체스: 체크메이트·스테일메이트를 알아보고, 컴퓨터가 
   assert.deepEqual([Chess.status(fool).result, Chess.status(fool).winner], ["checkmate", "b"]);
   assert.equal(Chess.status(Chess.fromFEN("7k/5Q2/6K1/8/8/8/8/8 b - -")).result, "stalemate");
   const mateIn1 = Chess.fromFEN("6k1/5ppp/8/8/8/8/8/R5K1 w - -");
-  const m = Chess.bestMove(mateIn1, "normal", () => 0);
+  const m = Chess.bestMove(mateIn1, 6, () => 0);
   assert.equal(Chess.status(Chess.makeMove(mateIn1, m)).result, "checkmate");
-});
-
-test("오셀로: 시작 4수, 뒤집기, 끝까지 두면 64칸 이하로 끝난다", () => {
-  const s = Othello.initial();
-  assert.equal(s.board.length, 24 * 24);
-  assert.deepEqual(Othello.moves(s.board, 1).sort((a, b) => a - b), [251, 274, 301, 324]);
-  const next = Othello.play(s, 251);
-  assert.deepEqual(Othello.count(next.board), { black: 4, white: 1 });
-  let g = Othello.initial(), n = 0;
-  while (!g.over && n < 60) { g = Othello.play(g, Othello.bestMove(g, n % 2 ? "easy" : "normal")); n++; }
-  const c = Othello.count(g.board);
-  assert.equal(c.black + c.white, 4 + n);
 });
 
 test("장기: 시작 배치와 말 움직임(마·상 멱, 포 뛰어넘기, 궁성 대각선)", () => {
@@ -74,42 +62,8 @@ test("장기: 외통이면 끝나고, 컴퓨터는 잡을 수 있는 차를 잡�
   assert.equal(st.winner, "c");
   const g = Array(90).fill(null);
   g[1 * 9 + 4] = "hK"; g[8 * 9 + 4] = "cK"; g[5 * 9 + 0] = "hR"; g[5 * 9 + 7] = "cR";
-  const m = Janggi.bestMove({ board: g, turn: "h", ply: 0 }, "normal", () => 0);
+  const m = Janggi.bestMove({ board: g, turn: "h", ply: 0 }, 6, () => 0);
   assert.equal(m.to, 5 * 9 + 7);
-});
-
-test("블랙잭: 점수 계산(소프트 에이스)과 정산", () => {
-  const c = (rank, suit = "S") => ({ rank, suit });
-  assert.deepEqual(Blackjack.score([c(1), c(6)]), { total: 17, soft: true });
-  assert.deepEqual(Blackjack.score([c(1), c(6), c(10)]), { total: 17, soft: false });
-  assert.equal(Blackjack.isBlackjack([c(1), c(13)]), true);
-  // 나·딜러·나·딜러 순으로 한 장씩: 나 10·9, 딜러 10·7 → 스탠드하면 19 대 17로 승리
-  const s0 = Blackjack.create(100, (l) => l);
-  s0.shoe = [c(10), c(10), c(9), c(7)].concat(Array(200).fill(c(2))).reverse();
-  let s = Blackjack.deal(s0, 10, (l) => l);
-  assert.equal(s.chips, 90);
-  s = Blackjack.stand(s);
-  assert.equal(s.phase, "done");
-  assert.deepEqual(s.results, [{ outcome: "win", delta: 10 }]);
-  assert.equal(s.chips, 110);
-});
-
-test("블랙잭: 기본 전략으로 많이 치면 칩이 맞게 오가고 하우스 엣지가 작다", () => {
-  const shuffle = (list) => Common.shuffle(list);
-  let s = Blackjack.create(1e9, shuffle), wagered = 0;
-  const start = s.chips;
-  for (let i = 0; i < 20000; i++) {
-    s = Blackjack.deal(s, 10, shuffle);
-    wagered += 10;
-    while (s.phase === "play") {
-      const a = Blackjack.advice(s);
-      if (a === "double" || a === "split") wagered += 10;
-      s = Blackjack[a](s);
-    }
-    assert.ok(s.results.length >= 1);
-  }
-  const edge = (s.chips - start) / wagered;
-  assert.ok(edge > -0.04 && edge < 0.03, `edge ${edge}`);
 });
 
 test("증강: 능력이 수 생성에 더해지고 말을 따라가며, 철갑은 잡히지 않는다", () => {
@@ -146,9 +100,9 @@ test("증강: 컴퓨터끼리 증강을 쓰며 끝까지 둘 수 있다", () => 
   for (const G of [Chess, Janggi]) {
     let s = G.initial(), n = 0;
     while (!G.status(s).over && n < 40) {
-      const pick = G.aiAugment(s, G.offerAugments(s));
+      const pick = G.aiAugment(s, G.offerAugments(s), 1);
       if (pick) s = pick.state;
-      s = G.makeMove(s, G.bestMove(s, "easy"));
+      s = G.makeMove(s, G.bestMove(s, 1));
       n++;
     }
     assert.ok(n > 0);
@@ -200,7 +154,7 @@ test("증강: 증강으로 상대 왕을 바로 노리게 할 수 없고, 왕이
   assert.equal(Chess.legalMoves(taken).length, 0);
   // 킹을 잡는 수가 있으면 컴퓨터는 잡는다
   const eat = Object.assign(Chess.fromFEN("8/8/8/8/8/8/1k6/R3K3 b - -"), { turn: "w", aug: { 56: [{ id: "upRook" }] } });
-  const m = Chess.bestMove(eat, "easy", () => 0);
+  const m = Chess.bestMove(eat, 3, () => 0);
   assert.equal(m.to, 49);
   // 장기도 궁이 없으면 끝
   const j = Janggi.initial();
@@ -244,4 +198,152 @@ test("증강: 카드 등급 비율(일반이 전설보다 훨씬 자주)", () =>
   const s = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq -");
   for (let i = 0; i < 3000; i++) for (const id of Aug.offer(s, Chess.RULES, rand, 1)) count[Aug.LIST[id].rarity] = (count[Aug.LIST[id].rarity] || 0) + 1;
   assert.ok(count.common > count.rare && count.rare > count.epic && count.epic > 0, JSON.stringify(count));
+});
+
+// ---------- 컴퓨터 난이도 ----------
+/** 재현 가능한 0~1 난수. */
+const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+test("난이도: 1~10이 있고, 예전 저장값도 알아듣는다", () => {
+  assert.deepEqual(Object.keys(BoardAI.LEVELS).map(Number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(["easy", "normal", "hard", "10", 1, null, "?", 11].map(BoardAI.levelOf), [3, 5, 7, 10, 1, 5, 5, 5]);
+});
+
+test("난이도: 모든 단계가 규칙에 맞는 수를 두고, 높은 단계는 시간 한도를 지킨다", () => {
+  for (const G of [Chess, Janggi]) {
+    const s = G.initial(), legal = G.legalMoves(s).map((m) => `${m.from}-${m.to}`);
+    for (const level of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const m = G.bestMove(s, level, seeded(level));
+      assert.ok(legal.includes(`${m.from}-${m.to}`), `난이도 ${level}`);
+    }
+    const start = Date.now();
+    G.bestMove(s, 9);
+    assert.ok(Date.now() - start < BoardAI.LEVELS[9].time + 3000);
+  }
+});
+
+test("난이도: 높은 단계는 두 수 만에 끝내는 체크메이트를 찾는다", () => {
+  let s = Chess.fromFEN("7k/8/8/8/8/8/R7/1R4K1 w - -"); // 룩 두 개로 몰기: 룩이 7랭크, 이어서 8랭크
+  s = Chess.makeMove(s, Chess.bestMove(s, 8));
+  s = Chess.makeMove(s, Chess.legalMoves(s)[0]);
+  s = Chess.makeMove(s, Chess.bestMove(s, 8));
+  assert.equal(Chess.status(s).result, "checkmate");
+});
+
+// 두 단계씩 떨어진 난이도끼리 붙여 높은 쪽이 앞서는지 본다
+for (const [name, G, low, high] of [["체스", Chess, 1, 3], ["체스", Chess, 3, 5], ["장기", Janggi, 1, 3], ["장기", Janggi, 3, 5]]) {
+  test(`난이도: ${name} ${high}단계가 ${low}단계를 이긴다`, () => {
+    const rand = seeded(high * 100 + low);
+    const lead = (s, side) => (G === Janggi ? G.score(s.board)[side] - G.score(s.board)[G.other(side)] : (s.turn === side ? 1 : -1) * G.evaluate(s));
+    let wins = 0;
+    for (let game = 0; game < 6; game++) {
+      let s = G.initial();
+      const strong = game % 2 ? s.turn : G.other(s.turn);
+      for (let n = 0; n < 70 && !G.status(s).over; n++) s = G.makeMove(s, G.bestMove(s, s.turn === strong ? high : low, rand));
+      const st = G.status(s);
+      if (st.over ? st.winner === strong : lead(s, strong) > 0) wins++;
+    }
+    assert.ok(wins >= 4, `6판 중 ${wins}승`);
+  });
+}
+
+// ---------- 핀볼 ----------
+test("핀볼: 약하면 되돌아오고, 세게 쏘면 놀이 구역으로 나가 통로로 돌아오지 않는다", () => {
+  const weak = Pinball.create(() => 0);
+  Pinball.launch(weak, 0);
+  Pinball.advance(weak, 6);
+  assert.ok(Pinball.ready(weak), "발사대로 되돌아옴");
+  assert.equal(weak.balls, Pinball.BALLS);
+  const g = Pinball.create(() => 0.5);
+  assert.ok(Pinball.launch(g, 1));
+  assert.ok(!Pinball.launch(g, 1), "날아가는 공은 다시 쏠 수 없다");
+  Pinball.advance(g, 1);
+  assert.ok(g.ball.x < Pinball.LANE.left);
+});
+
+test("핀볼: 플리퍼가 공을 위로 쳐 올린다", () => {
+  for (const [key, x] of [["left", 158], ["right", 228]]) {
+    const g = Pinball.create(() => 0.5);
+    Object.assign(g.ball, { x, y: 640, vx: 0, vy: 0 });
+    g.keys[key] = true;
+    let top = 720;
+    for (let i = 0; i < 600; i++) { Pinball.step(g); top = Math.min(top, g.ball.y); }
+    assert.ok(top < 450, `${key}: 최고 높이 ${top}`);
+  }
+});
+
+test("핀볼: 아무렇게나 쳐도 공이 판을 벗어나지 않고 게임이 끝난다", () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const rand = seeded(seed * 77), g = Pinball.create(rand);
+    let held = 0;
+    while (!g.over && g.time < 900) {
+      if (Pinball.ready(g)) Pinball.launch(g, rand());
+      const b = g.ball;
+      if (held <= 0 && b.y > 600 && b.y < 655 && b.vy > 0 && rand() < 0.02) held = 0.15;
+      held -= Pinball.DT;
+      g.keys.left = held > 0 && b.x < 193; g.keys.right = held > 0 && b.x >= 193;
+      Pinball.step(g);
+      assert.ok(b.x > 0 && b.x < Pinball.W && b.y > 0, `벗어남 ${b.x}, ${b.y}`);
+    }
+    assert.ok(g.over && g.score > 0 && g.balls === 0);
+  }
+});
+
+// ---------- 테트리스 ----------
+/** 조각 종류를 정해 둔 게임. */
+function tetrisWith(kind) {
+  const g = Tetris.create(1, (n) => n - 1);
+  g.piece = { kind, rot: 0, r: 0, c: kind === "O" ? 4 : 3 };
+  return g;
+}
+
+test("테트리스: 조각은 7개마다 종류별로 한 번씩 나온다", () => {
+  const rand = seeded(9), g = Tetris.create(1, (n) => Math.floor(rand() * n));
+  const seen = [g.piece.kind, ...g.queue].slice(0, 7);
+  assert.deepEqual(seen.sort(), [...Tetris.KINDS].sort());
+});
+
+test("테트리스: 네 줄을 지우면 800점, 이어서 또 지우면 1.5배와 연속 보너스", () => {
+  const g = tetrisWith("I");
+  const fill = () => { for (let r = Tetris.H - 4; r < Tetris.H; r++) g.board[r] = Array(10).fill("J").map((k, c) => (c === 9 ? null : k)); };
+  const dropRight = () => {
+    g.piece = { kind: "I", rot: 0, r: 0, c: 3 };
+    Tetris.rotate(g, 1);
+    while (Tetris.move(g, 1));
+    const cells = (Tetris.ghostRow(g) - g.piece.r) * 2, before = g.score;
+    Tetris.hardDrop(g);
+    return g.score - before - cells;
+  };
+  fill();
+  assert.equal(dropRight(), 800);
+  assert.equal(g.lines, 4);
+  assert.ok(g.board.every((row) => row.every((x) => !x)), "판이 비었다");
+  fill();
+  assert.equal(dropRight(), 1250);
+});
+
+test("테트리스: 벽에 붙어도 회전하고, 홀드는 조각마다 한 번", () => {
+  const g = tetrisWith("T");
+  Tetris.rotate(g, 1);
+  while (Tetris.move(g, -1));
+  assert.ok(Tetris.rotate(g, 1), "벽차기");
+  assert.ok(Tetris.cells(g.piece).every(([, c]) => c >= 0));
+  assert.ok(Tetris.hold(g));
+  assert.equal(g.hold, "T");
+  assert.ok(!Tetris.hold(g));
+  Tetris.hardDrop(g);
+  assert.ok(Tetris.hold(g));
+  assert.equal(g.piece.kind, "T");
+});
+
+test("테트리스: 바닥에 닿으면 0.5초 뒤 굳고, 계속 쌓으면 끝난다", () => {
+  const g = tetrisWith("O");
+  while (Tetris.softDrop(g));
+  Tetris.tick(g, Tetris.LOCK_MS - 1);
+  assert.equal(g.last, null);
+  Tetris.tick(g, 1);
+  assert.ok(g.last);
+  for (let i = 0; i < 100 && !g.over; i++) Tetris.hardDrop(g);
+  assert.ok(g.over);
+  assert.ok(Tetris.fallMs(10) < Tetris.fallMs(1));
 });

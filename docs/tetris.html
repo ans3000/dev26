@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>테트리스 | 앤스 실험실</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/games.css" />
+    <script src="js/common.js"></script>
+  </head>
+  <body class="game-page">
+    <main>
+      <div class="game-top">
+        <h1>테트리스</h1>
+        <p class="game-status" id="status" aria-live="polite"></p>
+        <div class="game-actions">
+          <button class="btn" type="button" id="pauseBtn">일시정지</button>
+          <button class="btn primary" type="button" id="newBtn">새 게임</button>
+          <button class="icon-btn" type="button" data-dialog="#settings" title="조작·규칙" aria-label="조작·규칙">⚙</button>
+        </div>
+      </div>
+      <div class="game-layout">
+        <section class="arcade tetris">
+          <canvas id="board" aria-label="테트리스 판"></canvas>
+          <div class="arcade-overlay" id="overlay">
+            <b id="overlayTitle"></b>
+            <span id="overlayText"></span>
+            <button class="btn primary big" type="button" id="overlayBtn">시작</button>
+          </div>
+        </section>
+        <aside class="game-side panel">
+          <dl class="arcade-stats">
+            <div><dt>점수</dt><dd id="score">0</dd></div>
+            <div><dt>최고</dt><dd id="best">0</dd></div>
+            <div><dt>줄</dt><dd id="lines">0</dd></div>
+            <div><dt>레벨</dt><dd id="levelNow">0</dd></div>
+          </dl>
+          <div class="tetris-boxes">
+            <div><small>홀드</small><canvas id="holdBox"></canvas></div>
+            <div><small>다음</small><canvas id="nextBox"></canvas></div>
+          </div>
+          <div class="arcade-touch tetris">
+            <button class="btn" type="button" data-act="left" aria-label="왼쪽">◀</button>
+            <button class="btn" type="button" data-act="down" aria-label="아래">▼</button>
+            <button class="btn" type="button" data-act="right" aria-label="오른쪽">▶</button>
+            <button class="btn" type="button" data-act="cw">회전</button>
+            <button class="btn" type="button" data-act="drop">떨구기</button>
+            <button class="btn" type="button" data-act="hold">홀드</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <dialog class="settings" id="settings">
+      <div class="dlg-body">
+        <div class="dlg-head"><b>조작·규칙</b><button class="icon-btn" type="button" data-close aria-label="닫기">✕</button></div>
+        <label class="field">시작 레벨 <select id="startLevel"></select></label>
+        <p class="muted small">시작 레벨은 새 게임부터 적용됩니다.</p>
+        <ul class="game-rules">
+            <li>← → 이동 · ↓ 천천히 내리기 · 스페이스 바로 떨구기</li>
+            <li>↑ 또는 X 오른쪽 회전 · Z 왼쪽 회전 · C 또는 Shift 홀드 · P 일시정지</li>
+            <li>가로줄을 채우면 지워집니다. 1줄 100 · 2줄 300 · 3줄 500 · 4줄 800점에 레벨을 곱합니다.</li>
+            <li>4줄을 연달아 지우면 1.5배, 쉬지 않고 이어 지우면 연속 보너스가 붙습니다.</li>
+            <li>10줄마다 레벨이 올라 빨라집니다. 블록이 맨 위까지 쌓이면 끝납니다.</li>
+        </ul>
+        <div class="dlg-foot">
+          <button class="btn" type="button" data-close>닫기</button>
+        </div>
+      </div>
+    </dialog>
+    <script src="js/tetris-core.js"></script>
+    <script src="js/tetris-app.js"></script>
+  </body>
+</html>

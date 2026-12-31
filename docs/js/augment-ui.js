@@ -65,5 +65,26 @@
   /** 범위 마법 미리보기에 쓸 3×3 칸들. */
   const areaOf = (sq, geo) => new Set(A.around(sq, geo));
 
-  root.AugmentUI = { badges, fieldMark, renderPanel, logText, areaOf, KIND };
+  /** 난이도 1~10 목록을 채운다. saved는 저장해 둔 값(예전 easy/normal/hard도 받는다). */
+  function fillLevels(select, saved) {
+    const names = { 1: "입문", 5: "보통", 10: "최강" };
+    const now = BoardAI.levelOf(saved);
+    select.replaceChildren(...Object.keys(BoardAI.LEVELS).map((n) =>
+      el("option", { value: n, selected: +n === now }, names[n] ? `${n} · ${names[n]}` : n)));
+  }
+
+  /** 컴퓨터의 생각(steps)을 화면이 멈추지 않게 조금씩 돌린다. alive()가 거짓이 되면 버린다. */
+  function runThink(steps, alive, done) {
+    const slice = () => {
+      if (!alive()) return;
+      const until = performance.now() + 30;
+      let r;
+      do r = steps.next(); while (!r.done && performance.now() < until);
+      if (r.done) done(r.value);
+      else setTimeout(slice, 0);
+    };
+    slice();
+  }
+
+  root.AugmentUI = { fillLevels, runThink, badges, fieldMark, renderPanel, logText, areaOf, KIND };
 })(window);
